@@ -1,0 +1,10 @@
+:stem: latexmath
+
+=== Getting Partial Derivatives
+
+The partial derivative API functions https://fmi-standard.org/docs/3.0.2/#fmi3GetDirectionalDerivative[fmi3GetDirectionalDerivative] and https://fmi-standard.org/docs/3.0.2/#fmi3GetAdjointDerivative[fmi3GetAdjointDerivative] are used as defined in the core FMI standard, with the following extensions for SA FMUs:
+
+* Event indicators and error indicators (variables listed in `<ErrorIndicator>`) may appear as unknowns[1].
+* The independent variable (usually time) may appear as a known during continuous-time mode[1].
+* Parameters (variables with `causality="parameter"`) may appear as knowns during continuous-time mode[1].
+* Previous state variables (defined via the `previous` attribute) may appear as knowns for quantities evaluated after an event[1].

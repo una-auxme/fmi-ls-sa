@@ -1,0 +1,38 @@
+=== Intent of this Document
+
+// SA erklären:
+
+Sensitivity Analysis (SA) in the context of FMUs involves studying the influence on the quantities computed by the model (e.g. outputs and state derivatives) w.r.t. variations in quantities that are input to the model (like parameters, states and inputs)[1].
+
+// noch mehr??
+* **Avoiding the requirement of finite differences:**
+    ** **Improved Accuracy:** Traditional finite difference methods suffer from a high amount of numerical noise. Direct access to Jacobians and adjoint derivatives eliminates this noise, providing exact analytical sensitivities.
+    ** **Improved Performance:** The computational cost of finite differences increases linearly with the number of parameters, requiring repeated evaluations of the entire FMU. For large-scale problems or machine learning applications, this scales insufficiently and becomes computationally infeasible. The interfaces defined in this standard allow for highly efficient Jacobian-Vector Products (JVPs) and Vector-Jacobian Products (VJPs)[1].
+
+* **Introducing Differentiable Assertions (Error Indicators):**
+    ** **Robust Training and Optimization:** Standard binary assertions within simulation models remain unnoticed until a condition is violated, typically resulting in a hard exception[1]. This completely disrupts gradient-based optimization algorithms and neural network training processes[1].
+    ** **Explicit Regularization:** This standard introduces error indicators as a continuous distance measure for modeling errors[1]. Because their sensitivities can be accessed, optimization algorithms can actively prevent models from reaching invalid states by adding these indicators as regularization terms to the objective function[1].
+
+// placeholder erstmal
+// Benchmarks noch formatieren und beschriftungen anpassen
+
+[cols="2*", frame=none, grid=none]
+|===
+a| image::images/1_benchmark_event_indicators.png[width=400, align="center"]
+_Performance benchmark for Event Condition_
+
+a| image::images/2_previousStateBenchmark.png[width=400, align="center"]
+_Performance benchmark for Discontinuous State Change_
+
+a| image::images/3_benchmark_time_gradients.png[width=400, align="center"]
+_Performance benchmark for Time Gradients_
+
+a| image::images/4_benchmark_event_time_accuracy.png[width=400, align="center"]
+_Performance benchmark for Event Time_
+
+a| image::images/5_benchmark_parameter.png[width=400, align="center"]
+_Performance benchmark for Parameter Sensitivities_
+
+a| image::images/6_benchmark_discrete_state_get_set.png[width=400, align="center"]
+_Performance benchmark for Get/Set Discrete State_
+|===

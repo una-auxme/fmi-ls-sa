@@ -1,0 +1,30 @@
+=== Model Structure
+
+The `<ModelStructure>` defined here extends the one from the core FMI standard. The element is extended with two additional elements, `<DiscreteState>` and `<ErrorIndicator>`, described below.
+
+.Additional ModelStructure elements.
+[[table-additional-modelstructure-elements]]
+[cols="1,3", options="header"]
+|====
+|Element
+|Description
+
+|`DiscreteState`
+|References a discrete state variable present in the `ModelVariables` element of the `modelDescription.xml`.
+
+|`ErrorIndicator`
+|References an error indicator variable present in the `ModelVariables` element of the `modelDescription.xml`.
+|====
+
+Each `<DiscreteState>` and `<ErrorIndicator>` element has exactly one required attribute defining the value reference.
+
+.Attributes for DiscreteState and ErrorIndicator elements.
+[[table-ds-ei-attributes]]
+[cols="1,3", options="header"]
+|====
+|Attribute
+|Description
+
+|`valueReference`
+|The value reference of the respective variable present in the `ModelVariables` of the `modelDescription.xml`.
+|====

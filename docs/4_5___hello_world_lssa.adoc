@@ -1,0 +1,53 @@
+
+=== Hello World LS-SA Example
+
+Below outlines how to map a simple discontinuous model to the manifest file detailed here. We use a classic Bouncing Ball example, as it perfectly demonstrates continuous states, discrete state changes (events), and error tracking.
+
+==== Bouncing Ball - Discontinuous System
+
+The system describes a ball dropping and bouncing off the ground. It has continuous variables for height stem:[h] and velocity stem:[v]. During the bounce (event), the velocity changes discontinuously. 
+
+Assume the FMU's `modelDescription.xml` exposes the following variables to track the system. This includes previous states to allow for sensitivity analysis across the event, a discrete state (a bounce counter), and an error indicator:
+
+.Variables of the Bouncing Ball FMU
+[cols="1,1,3", options="header"]
+|===
+| Variable | `valueReference` | Description
+
+| `h` | 100 | Continuous state (height).
+| `pre(h)` | 108 | Previous continuous state (height before the event).
+| `v` | 102 | Continuous state (velocity).
+| `pre(v)` | 109 | Previous continuous state (velocity before the event).
+| `bounce_count` | 107 | Discrete state (bounce counter, `Int32`).
+| `error_h_start`| 110 | Error indicator (`Float64`).
+|===
+
+In this case, the layered standard manifest exposes the discrete state and the error indicator, and it maps the previous states to their respective variables within the `<ModelVariables>` element. The `fmi-ls-manifest.xml` for this FMU is given by:
+
+[source,xml]
+----
+<?xml version="1.0" encoding="UTF-8"?>
+<fmiLayeredStandardManifest
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://fmi-standard.org/fmi-ls-manifest schema/fmi3LayeredStandardManifest.xsd"
+        xmlns="http://fmi-standard.org/fmi-ls-manifest"
+        
+        fmi-ls-name="com.example.bouncingball-LS-SA"
+        fmi-ls-version="1.1"
+        fmi-ls-description="BouncingBall+ with multiple balls.">
+        
+        <ModelVariables>
+        
+        <Float64 valueReference="108" previous="100"/>
+        <Float64 valueReference="109" previous="102"/>
+
+        </ModelVariables>
+
+        <ModelStructure>
+        <DiscreteState valueReference="107"/>
+        <ErrorIndicator valueReference="110"/>
+
+        </ModelStructure>
+        
+</fmiLayeredStandardManifest>
+----

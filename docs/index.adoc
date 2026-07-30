@@ -1,0 +1,38 @@
+= FMI Layered Standard for SA (FMI-LS-SA)
+:sectnums:
+:sectnumlevels: 5
+:toc: left
+:toc-title: Contents
+:toclevels: 5
+:idprefix:
+:idseparator: -
+:xrefstyle: short
+:docinfo: shared
+:docinfodir: theme/docinfo
+:stem: latexmath
+:source-highlighter: highlightjs
+:highlightjs-theme: github
+:nofooter:
+:icons: font
+:website-url: https://fmi-standard.org/
+:repo-url: https://github.com/una-auxme/fmi-ls-sa
+:logo: FMI
+:favicon: images/favicon.ico
+:revdate: 22.07.2026
+:revnumber: 0.0.0
+{empty} +
+{empty}
+
+include::0____preamble.adoc[]
+
+{empty}
+
+include::1____introduction.adoc[]
+
+include::2____common_concepts.adoc[]
+
+include::3____use_cases.adoc[]
+
+include::4____layeredManifest.adoc[]
+
+include::5____literature.adoc[]

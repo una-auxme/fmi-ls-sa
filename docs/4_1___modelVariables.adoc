@@ -1,0 +1,17 @@
+=== Model Variables
+
+The `<ModelVariables>` element is extended. The `<DataType>` elements (e.g., `<Float64>`, `<Int32>`, `<Boolean>`, `<String>`) defined within the layered standard manifest can contain the additional attribute `previous`.
+
+.Attributes for extended DataType elements.
+[[table-previous-attribute]]
+[cols="1,3", options="header"]
+|====
+|Attribute
+|Description
+
+|`valueReference`
+|The value reference of the variable present in the `ModelVariables` of the `modelDescription.xml`.
+
+|`previous`
+|The `valueReference` of the variable which this variable represents the previous state of.
+|====

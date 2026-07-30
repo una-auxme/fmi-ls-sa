@@ -1,0 +1,73 @@
+:stem: latexmath
+
+[[mathematical-notations]]
+=== Mathematical Notations
+
+==== Ordinary Differential Equations (ODEs)
+
+ME-FMUs without events can be interpreted straight-forward as ODEs[1]. ODEs in this specification are denoted with:
+
+[latexmath]
+++++
+\dot{x}=f(x,p,t)
+++++
+
+where the function stem:[f] is referred to as the _right-hand side_, stem:[x] the system state, stem:[\dot{x}] the system state derivative, stem:[p] parameters and stem:[t] the time[1]. 
+
+To solve an ODE, numerical integration schemes are incorporated in an abstract definition for arbitrary ODE solvers[1]:
+
+[latexmath]
+++++
+x(t) = ODESolve(f,x_0,p,t_0,t)
+++++
+
+where stem:[x_0] and stem:[t_0] are the initial state and time to solve the ODE[1].
+
+ODEs including events:
+
+[latexmath]
+++++
+t^*,x(t^*)=ODESolveEvent(f,c,x_0,p,t_0,t)
+++++
+
+Here, stem:[t^*] is the event time, and the event function stem:[c] is defined to be zero at any event time[1]:
+
+[latexmath]
+++++
+c(x(t^*),p,t^*) = 0
+++++
+
+The event affect function stem:[a] computes a new state for after the event stem:[x(t^+)] based on the quantities at time stem:[t^-] before the event, and is defined as[1]:
+
+[latexmath]
+++++
+x(t^+)=a(x(t^-),p,t^-)=0
+++++
+
+==== Sensitivities for Continuous Simulation (ODESim)
+
+The consecutive evaluation of `ODESolve` leads to the determination of the solution stem:[X][1]. On a derivative level, this results in a chain of Jacobians containing[1]:
+
+[latexmath]
+++++
+\frac{\partial x_{n+1}}{\partial x_n} = \frac{\partial ODESolve(f,x_n,p,t_n, t_{n+1})}{\partial x_n}
+++++
+
+Most ODE solvers determine stem:[x_{n+1}] by one or more evaluations of stem:[f], which results in differentiation of stem:[f] with respect to state and parameters (stem:[\frac{\partial f}{\partial x_n}] and stem:[\frac{\partial f}{\partial p}])[1]. If the right-hand side depends on time, the time gradient stem:[\frac{\partial f}{\partial t}] is further required[1].
+
+==== Sensitivities for Discontinuous Simulation (ODESimEvent)
+
+`ODESimEvent` determines the event time stem:[t^*] besides the system state[1]. Therefore, differentiation over `ODESolveEvent` results in the determination of the Jacobian stem:[\frac{\partial x^*}{\partial x_n}] and the additional time gradient stem:[\frac{\partial t^*}{\partial x_n}][1]. 
+
+The event time stem:[t^*] depends on the zero crossing of the event condition stem:[c], which involves differentiation of the event condition with respect to its arguments (stem:[\frac{\partial c}{\partial x_n}] and stem:[\frac{\partial c}{\partial t}])[1]. 
+
+Finally, the derivative of the new state after the event is needed by differentiation of the affect function stem:[a], in particular the Jacobian of the state after the event with respect to the state before the event: stem:[\frac{\partial x^+}{\partial x^-}][1].
+
+==== Required Jacobian Products
+
+For practical implementation of Sensitivity Analysis over FMUs, it is required to allow for Jacobian-Vector Product (JVP) and Vector-Jacobian Product (VJP) operations involving the Jacobians stem:[\frac{\partial \gamma}{\partial v}][1]. 
+
+For a complete sensitivity analysis including discontinuous systems, the required sensitivities encompass[1]:
+
+* Variables stem:[v \in \{t, x_c^-, x_d^-, u, p\}][1]
+* Functions stem:[\gamma \in \{\dot{x}_c, x_c^+, x_d^+, z, y, w\}][1]
