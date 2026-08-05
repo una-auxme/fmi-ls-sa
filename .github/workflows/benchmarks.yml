@@ -29,7 +29,7 @@ jobs:
               julia --project=benchmarks benchmarks/EventCondition_Bench.jl
               julia --project=benchmarks benchmarks/EventTime_Bench.jl
               julia --project=benchmarks benchmarks/GetSetDiscreteState_Bench.jl
-              julia --project=benchmarks benchmarks/ParameterSensitivity.jl
+              julia --project=benchmarks benchmarks/ParameterSensitivity_Bench.jl
               julia --project=benchmarks benchmarks/previousState_Bench.jl
               julia --project=benchmarks benchmarks/TimeGradients_Bench.jl
 
