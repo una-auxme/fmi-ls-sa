@@ -26,12 +26,12 @@ jobs:
 
       - name: Run Benchmarks
         run: |
-              julia --project=@. benchmarks/EventCondition_Bench.jl
-              julia --project=@. benchmarks/EventTime_Bench.jl
-              julia --project=@. benchmarks/GetSetDiscreteState_Bench.jl
-              julia --project=@. benchmarks/ParameterSensitivity.jl
-              julia --project=@. benchmarks/previousState_Bench.jl
-              julia --project=@. benchmarks/TimeGradients_Bench.jl
+              julia --project=benchmarks benchmarks/EventCondition_Bench.jl
+              julia --project=benchmarks benchmarks/EventTime_Bench.jl
+              julia --project=benchmarks benchmarks/GetSetDiscreteState_Bench.jl
+              julia --project=benchmarks benchmarks/ParameterSensitivity.jl
+              julia --project=benchmarks benchmarks/previousState_Bench.jl
+              julia --project=benchmarks benchmarks/TimeGradients_Bench.jl
 
       - name: Commit and Push Images
         uses: stefanzweifel/git-auto-commit-action@v5
