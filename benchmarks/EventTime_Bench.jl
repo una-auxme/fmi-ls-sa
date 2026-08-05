@@ -14,16 +14,9 @@ results_workaround = Float64[]
 
 for N in ball_counts
     fmu_name = "NBouncingBalls_$(N)"
-    loadFMU(fmu_name, "LSSAReferenceFMUs", "0.1.0", "3.0")
-
     println("\n-> Benchmarke Event Time (Abschnitt 4.4): $fmu_name (N=$N)")
 
-    if !isfile(fmu_path)
-        println("FEHLER: Datei nicht gefunden: $fmu_path")
-        continue
-    end
-
-    fmu = loadFMU(fmu_path)
+    fmu = loadFMU(fmu_name, "LSSAReferenceFMUs", "0.1.0", "3.0")
     inst = FMIImport.fmi3InstantiateModelExchange!(fmu; instanceName="Bench_$(N)", loggingOn=false)
 
     nx = Csize_t(2 * N)
