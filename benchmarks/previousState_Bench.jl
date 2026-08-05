@@ -196,4 +196,6 @@ plot!(p2, ball_counts, speedup_factors, marker=:diamond, linewidth=2, color=:gre
 p_final = plot(p1, p2, layout=(2, 1), size=(700, 1100), dpi=300)
 
 display(p_final)
+
+mkpath(joinpath(@__DIR__, "bench_img"))
 savefig(p_final, "benchmarks/bench_img/2_previousStateBenchmark.png")
