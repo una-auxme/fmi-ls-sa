@@ -1,4 +1,4 @@
-using FMI, FMIImport, FMICore
+using FMI, FMIImport, FMICore, FMIZoo
 using Plots, BenchmarkTools
 
 const START_VR = 100
@@ -132,4 +132,4 @@ plot!(p2, ball_counts, speedup_factors, marker=:diamond, linewidth=2, color=:gre
 
 p_final = plot(p1, p2, layout=(2, 1), size=(700, 1100), dpi=300)
 display(p_final)
-savefig(p_final, "3_benchmark_time_gradients.png")
+savefig(p_final, "benchmarks/bench_img/3_benchmark_time_gradients.png")

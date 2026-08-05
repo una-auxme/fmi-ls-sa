@@ -1,4 +1,4 @@
-using FMI, FMIImport, FMICore
+using FMI, FMIImport, FMICore, FMIZoo
 using Plots, BenchmarkTools
 
 # 1. Bench LSSA immer langsamer wie Workaround -> "realistischeren Weg simulieren", 
@@ -139,4 +139,4 @@ plot!(p2, ball_counts, speedup_factors, marker=:diamond, linewidth=2, color=:gre
 
 p_final = plot(p1, p2, layout=(2, 1), size=(700, 800), dpi=300)
 display(p_final)
-savefig(p_final, "6_benchmark_discrete_state_get_set.png")
+savefig(p_final, "benchmarks/bench_img/6_benchmark_discrete_state_get_set.png")
