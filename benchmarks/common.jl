@@ -1,10 +1,10 @@
 # TODO Licencing!
 
 using FMI, FMIImport, FMICore, FMIZoo
-using Plots, BenchmarkTools, Statistics
+using Plots, BenchmarkTools, Statistics, Random
 
-const MAX_SAMPLES = 1_000_000
-const MAX_SECONDS = 10
+const MAX_SAMPLES = 1_000
+const MAX_SECONDS = 1_000 # 10
 
 const LOWER_QUANTILE = 0.25
 const UPPER_QUANTILE = 0.75
@@ -68,7 +68,10 @@ function run_benchmark(exp::Experiment, f_lssa, f_wa, N)
 
     # LSSA 
 
-    b = @benchmark $f_lssa(x) setup=(x = rand($N*2)) evals=1 samples=MAX_SAMPLES seconds=MAX_SECONDS
+    k = Ref(0)
+
+    println("\n-> Run Benchmark $(exp.name) for $N balls, LS-SA")
+    b = @benchmark $f_lssa(x) setup=(x = rand(Xoshiro($k[] += 1), $N*2)) evals=1 samples=MAX_SAMPLES seconds=MAX_SECONDS
 
     ts_lssa = b.times ./ 1e6
     med_lssa = median(ts_lssa)
@@ -81,7 +84,10 @@ function run_benchmark(exp::Experiment, f_lssa, f_wa, N)
 
     # WorkAround 
 
-    b = @benchmark $f_wa(x) setup=(x = rand($N*2)) evals=1 samples=MAX_SAMPLES seconds=MAX_SECONDS
+    k = Ref(0)
+
+    println("\n-> Run Benchmark $(exp.name) for $N balls, workaround")
+    b = @benchmark $f_wa(x) setup=(x = rand(Xoshiro($k[] += 1), $N*2)) evals=1 samples=MAX_SAMPLES seconds=MAX_SECONDS
 
     ts_wa = b.times ./ 1e6
     med_wa = median(ts_wa)
@@ -110,7 +116,7 @@ end
 function plot_and_save(exp::Experiment)
 
     p1 = plot(
-        xaxis=:log10, #yaxis=:log10,
+        xaxis=:log10, yaxis=:log10,
         #title="Cost of computing a single Sensitivity Value (Section 4.1)",
         xlabel="N (system size)",
         ylabel="computation time [ms]",
@@ -140,6 +146,7 @@ function setupBouncingBall(N)
     fmu_name = "NBouncingBalls_$(N)"
 
     fmu = loadFMU(fmu_name, "LSSAReferenceFMUs", "0.1.0", "3.0")
+    fmu.logLevel = 4
     inst = FMIImport.fmi3InstantiateModelExchange!(fmu; instanceName="Bench_$(N)", loggingOn=false)
     FMICore.fmi3EnterInitializationMode(inst, fmi3False, 0.0, 0.0, fmi3False, 0.0)
     FMICore.fmi3ExitInitializationMode(inst)

@@ -2,76 +2,85 @@ include("common.jl")
 
 # CASE A: Scalar Performance
 
-exp = Experiment("1_benchmark_event_indicators_scalar")
+exps = Dict{Symbol,Experiment}()
+exps[:JVP] = Experiment("1_benchmark_event_indicators_JVP")
 
 for N in ball_counts
-
-    println("\n-> Benchmarke Event Indicators (Section 4.1): Number of Balls (N=$N)")
 
     # prepare
     fmu, inst = setupBouncingBall(N)
     setupContinuousTimeMode(inst)
+    x0 = collect(i for i in 1.0:1.0:(N*2))
 
     # value references
-    unk_vr = UInt32[START_VR+(N-1)*VARS_PER_BALL+OFF_EVENT]
-    kn_vr = UInt32[START_VR+(N-1)*VARS_PER_BALL+OFF_H]
-
+    z_vr = fmu.modelDescription.eventIndicatorValueReferences
+    z_vr_scalar = z_vr[1:1]
+    x_vr = fmu.modelDescription.stateValueReferences
     nx = Csize_t(2 * N)
     nz = Csize_t(N)
+    nz_scalar = Csize_t(1)
 
     ### LS-SA ###
 
     # buffers
-    seed_arr = Float64[1.0]
-    sens_arr = Float64[0.0]
+    JVP_seed = ones(nx)
+    JVP = zeros(nz)
+    VJP = zeros(nx)
 
     print("1. LS-SA: ")
 
-    f_lssa = function (x)
+    f_lssa_JVP = function (x)
         FMICore.fmi3SetContinuousStates(inst, x, nx)
-        FMICore.fmi3GetDirectionalDerivative!(inst, unk_vr, Csize_t(1), kn_vr, Csize_t(1), seed_arr, Csize_t(1), sens_arr, Csize_t(1))
+        FMICore.fmi3GetDirectionalDerivative!(inst, z_vr, nz, x_vr, nx, JVP_seed, nx, JVP, nx)
 
         # revert step to continue simualtion
         # FMICore.fmi3SetContinuousStates(inst, x_pert_back, nx)
-        return sens_arr[1]
+
+        return JVP
+        #return nothing
     end
-    val_lssa = f_lssa(zeros(N*2))
+    f_lssa_JVP(x0)
 
     ### Workaround ###
 
+    # buffers
+    J_buf = zeros(nz, nx)
     x_buf = zeros(nx)
     z_back = zeros(Float64, nz)
     z_for = zeros(Float64, nz)
 
-    print("2. Workaround (central differences): ")
+    f_wa_JVP = function (x)
 
-    f_wa = function (x)
+        for i in 1:nx
+            # step back
+            x_buf[:] = x
+            x_buf[i] -= FD_STEP
+            FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
+            FMICore.fmi3GetEventIndicators!(inst, z_back, nz)
 
-        # step back
-        x_buf[:] = x
-        x_buf[:] .-= FD_STEP
-        FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
-        FMICore.fmi3GetEventIndicators!(inst, z_back, nz)
+            # step fore
+            x_buf[:] = x
+            x_buf[i] += FD_STEP
+            FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
+            FMICore.fmi3GetEventIndicators!(inst, z_for, nz)
 
-        # step fore
-        x_buf[:] = x
-        x_buf[:] .+= FD_STEP
-        FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
-        FMICore.fmi3GetEventIndicators!(inst, z_for, nz)
-
-        # compute derivative
-        der_val = (z_for[N] - z_back[N]) / (FD_STEP*2)
+            # compute derivative
+            J_buf[:, i] = (z_for .- z_back) ./ (FD_STEP*2)
+        end
 
         # revert step to continue simualtion
         # FMICore.fmi3SetContinuousStates(inst, x, nx)
 
-        return der_val
+        return J_buf * JVP_seed
+        #return nothing
     end
-    val_wa = f_wa(zeros(N*2))
+    f_wa_JVP(x0)
 
-    run_benchmark(exp, f_lssa, f_wa, N)
+    run_benchmark(exps[:JVP], f_lssa_JVP, f_wa_JVP, N)
 
     cleanup(fmu, inst)
 end
 
-plot_and_save(exp)
+for exp in values(exps)
+    plot_and_save(exp)
+end
