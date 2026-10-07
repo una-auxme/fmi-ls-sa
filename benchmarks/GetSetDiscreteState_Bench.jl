@@ -1,19 +1,9 @@
-using FMI, FMIImport, FMICore, FMIZoo
-using Plots, BenchmarkTools
+include("common.jl")
 
 # 1. Bench LSSA immer langsamer wie Workaround -> "realistischeren Weg simulieren", 
 # anstatt gar nichts zu ändern Bounce Count = 7 und mit timen wie lange man braucht diesen state zu erreichen im Workaround
 
-const START_VR = 100
-const VARS_PER_BALL = 12
-
-const OFF_H = 0
-const OFF_V = 2
-const OFF_DISCRETE = 7 # Bounce Count
-
-const TARGET_BOUNCES = Int32(7) 
-
-ball_counts = [1, 10, 100, 1000] 
+const TARGET_BOUNCES = Int32(7)
 
 results_lssa = Float64[]
 results_workaround = Float64[]
@@ -26,11 +16,11 @@ for N in ball_counts
     inst = FMIImport.fmi3InstantiateModelExchange!(fmu; instanceName="Bench_$(N)", loggingOn=false)
 
     nx = Csize_t(2 * N)
-    target_idx = 2 * N 
+    target_idx = 2 * N
     d_vrs = UInt32[START_VR + (i - 1) * VARS_PER_BALL + OFF_DISCRETE for i in 1:N]
-    
+
     x_base = zeros(Float64, nx)
-    
+
     d_base_target = fill(TARGET_BOUNCES, N)
 
     print("1. Workaround (Reset -> Simulate -> GetState): ")
@@ -43,7 +33,7 @@ for N in ball_counts
     FMICore.fmi3EnterInitializationMode(inst, FMICore.fmi3False, 0.0, 0.0, FMICore.fmi3False, 0.0)
     FMICore.fmi3ExitInitializationMode(inst)
     FMICore.fmi3EnterContinuousTimeMode(inst; soft=true)
-    FMICore.fmi3Terminate(inst) 
+    FMICore.fmi3Terminate(inst)
 
     t_workaround = @belapsed begin
         current_time = 0.0
@@ -63,8 +53,8 @@ for N in ball_counts
         FMICore.fmi3GetFMUState!($inst, $state_ref)
         FMICore.fmi3FreeFMUState($inst, $state_ref)
         $state_ref[] = C_NULL
-        
-    # Setup damit das nicht unnötig mit getimed wird    
+
+        # Setup damit das nicht unnötig mit getimed wird    
     end setup=(
         FMICore.fmi3Reset($inst);
         FMICore.fmi3EnterInitializationMode($inst, FMICore.fmi3False, 0.0, 0.0, FMICore.fmi3False, 0.0);
@@ -73,7 +63,7 @@ for N in ball_counts
     ) teardown=(
         FMICore.fmi3Terminate($inst)
     ) evals=1
-    
+
     push!(results_workaround, t_workaround)
     println("$(round(t_workaround * 1000, digits=6)) ms")
 
@@ -82,7 +72,7 @@ for N in ball_counts
 
     t_lssa = @belapsed begin
         FMICore.fmi3EnterEventMode($inst, FMICore.fmi3False, FMICore.fmi3False, $rootsFound, $n_events, FMICore.fmi3False; soft=true)
-        
+
         FMICore.fmi3SetInt32($inst, $d_vrs, Csize_t($N), $d_base_target, Csize_t($N))
 
         $inst.discreteStatesNeedUpdate = FMICore.fmi3True
@@ -133,5 +123,4 @@ plot!(p2, ball_counts, speedup_factors, marker=:diamond, linewidth=2, color=:gre
 p_final = plot(p1, p2, layout=(2, 1), size=(700, 800), dpi=300)
 display(p_final)
 
-mkpath(joinpath(@__DIR__, "bench_img"))
-savefig(p_final, "benchmarks/bench_img/6_benchmark_discrete_state_get_set.png")
+savefig(p_final, "benchmarks/img/6_benchmark_discrete_state_get_set.svg")

@@ -1,13 +1,4 @@
-using FMI, FMIImport, FMICore, FMIZoo
-using Plots, BenchmarkTools
-
-const START_VR = 100
-const VARS_PER_BALL = 12
-const OFF_H = 0
-const OFF_V = 2
-const VR_NEXT_EVENT_TIME = 5
-
-ball_counts = [1, 10, 100, 1000] 
+include("common.jl")
 
 results_lssa = Float64[]
 results_workaround = Float64[]
@@ -56,7 +47,7 @@ for N in ball_counts
         copyto!($x_pert, $x_base)
 
         # über alle zustände
-        for j in 1:$nx
+        for j in 1:($nx)
             # Zurück
             FMICore.fmi3SetFMUState($inst, $state_ref[])
             $x_pert[j] -= 1e-8
@@ -78,7 +69,7 @@ for N in ball_counts
 
             # Vor
             FMICore.fmi3SetFMUState($inst, $state_ref[])
-            $x_pert[j] += 2e-8 
+            $x_pert[j] += 2e-8
             FMICore.fmi3SetContinuousStates($inst, $x_pert, $nx)
             FMICore.fmi3EnterEventMode($inst, FMICore.fmi3False, FMICore.fmi3False, $rootsFound, $n_events, FMICore.fmi3False; soft=true)
 
@@ -97,7 +88,7 @@ for N in ball_counts
 
             dummy_val = (t_next_for - t_next_back) / 2e-8
 
-            $x_pert[j] -= 1e-8 
+            $x_pert[j] -= 1e-8
         end
 
         FMICore.fmi3FreeFMUState($inst, $state_ref)
@@ -108,7 +99,7 @@ for N in ball_counts
     # Nochmal für plot ausrechnen
     j_target = 2 * N - 1
     FMICore.fmi3GetFMUState!(inst, state_ref)
-    
+
     # Zurück
     x_pert_exact = copy(x_base)
     x_pert_exact[j_target] -= 1e-8
@@ -158,7 +149,7 @@ for N in ball_counts
     kn_arr = UInt32[0]
 
     t_lssa = @belapsed begin
-        for j in 1:$nx
+        for j in 1:($nx)
             $kn_arr[1] = $kn_vr[j]
             FMICore.fmi3GetDirectionalDerivative!($inst, $unk_vr, Csize_t(1), $kn_arr, Csize_t(1), $seed_arr, Csize_t(1), $sens_arr, Csize_t(1))
             dummy_val = $sens_arr[1]
@@ -204,5 +195,4 @@ plot!(p2, ball_counts, speedup_factors, marker=:diamond, linewidth=2, color=:gre
 p_final = plot(p1, p2, layout=(2, 1), size=(700, 1100), dpi=300)
 display(p_final)
 
-mkpath(joinpath(@__DIR__, "bench_img"))
-savefig(p_final, "benchmarks/bench_img/4_benchmark_event_time_accuracy.png")
+savefig(p_final, "benchmarks/img/4_benchmark_event_time_accuracy.svg")

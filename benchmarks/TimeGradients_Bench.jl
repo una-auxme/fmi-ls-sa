@@ -1,13 +1,4 @@
-using FMI, FMIImport, FMICore, FMIZoo
-using Plots, BenchmarkTools
-
-const START_VR = 100
-const VARS_PER_BALL = 12
-const OFF_DER_H = 1
-
-const VR_TIME = 0
-
-ball_counts = [1, 10, 100, 1000] 
+include("common.jl")
 
 results_lssa = Float64[]
 results_workaround = Float64[]
@@ -126,5 +117,4 @@ plot!(p2, ball_counts, speedup_factors, marker=:diamond, linewidth=2, color=:gre
 p_final = plot(p1, p2, layout=(2, 1), size=(700, 1100), dpi=300)
 display(p_final)
 
-mkpath(joinpath(@__DIR__, "bench_img"))
-savefig(p_final, "benchmarks/bench_img/3_benchmark_time_gradients.png")
+savefig(p_final, "benchmarks/img/3_benchmark_time_gradients.svg")

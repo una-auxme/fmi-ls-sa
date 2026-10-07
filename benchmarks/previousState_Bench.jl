@@ -1,14 +1,4 @@
-using FMI, FMIImport, FMICore, FMIZoo
-using Plots, BenchmarkTools
-
-const START_VR = 100
-const VARS_PER_BALL = 12
-
-const OFF_H = 0
-const OFF_V = 2
-const OFF_PRE_V = 9
-
-ball_counts = [1, 10, 100, 1000] 
+include("common.jl")
 
 results_lssa = Float64[]
 results_workaround = Float64[]
@@ -27,15 +17,15 @@ for N in ball_counts
     target_ball = N
 
     # Adressen
-    unk_vr_single = UInt32[START_VR + (target_ball - 1) * VARS_PER_BALL + OFF_PRE_V]
-    kn_vr_single = UInt32[START_VR + (target_ball - 1) * VARS_PER_BALL + OFF_H]
+    unk_vr_single = UInt32[START_VR+(target_ball-1)*VARS_PER_BALL+OFF_PRE_V]
+    kn_vr_single = UInt32[START_VR+(target_ball-1)*VARS_PER_BALL+OFF_H]
 
     x_base = zeros(Float64, nx)
     x_pert = zeros(Float64, nx)
     x_res = zeros(Float64, nx)
-    
+
     val_pre_back = Float64[0.0]
-    val_pre_for  = Float64[0.0]
+    val_pre_for = Float64[0.0]
 
     rootsFound = zeros(Int32, N)
     n_events = Csize_t(N)
@@ -63,14 +53,14 @@ for N in ball_counts
         copyto!($x_pert, $x_base)
 
         # über alle states
-        for j in 1:$nx
+        for j in 1:($nx)
             # Schritt ZURÜCK 
             $x_pert[j] -= 1e-8
 
             FMICore.fmi3SetFMUState($inst, $state_ref[])
             FMICore.fmi3SetContinuousStates($inst, $x_pert, $nx)
             FMICore.fmi3EnterEventMode($inst, FMICore.fmi3False, FMICore.fmi3False, $rootsFound, $n_events, FMICore.fmi3False; soft=true)
-            
+
             $inst.discreteStatesNeedUpdate = FMICore.fmi3True
             while $inst.discreteStatesNeedUpdate == FMICore.fmi3True
                 FMICore.fmi3UpdateDiscreteStates(
@@ -88,7 +78,7 @@ for N in ball_counts
             FMICore.fmi3SetFMUState($inst, $state_ref[])
             FMICore.fmi3SetContinuousStates($inst, $x_pert, $nx)
             FMICore.fmi3EnterEventMode($inst, FMICore.fmi3False, FMICore.fmi3False, $rootsFound, $n_events, FMICore.fmi3False; soft=true)
-            
+
             $inst.discreteStatesNeedUpdate = FMICore.fmi3True
             while $inst.discreteStatesNeedUpdate == FMICore.fmi3True
                 FMICore.fmi3UpdateDiscreteStates(
@@ -112,9 +102,9 @@ for N in ball_counts
 
     # Wert für plot nochmal ausrechnen
     j_target = 2 * N - 1
-    
+
     FMICore.fmi3GetFMUState!(inst, state_ref)
-    
+
     # Zurück
     x_pert_exact = copy(x_base)
     x_pert_exact[j_target] -= 1e-8
@@ -127,7 +117,7 @@ for N in ball_counts
     end
     FMICore.fmi3EnterContinuousTimeMode(inst; soft=true)
     FMICore.fmi3GetFloat64!(inst, unk_vr_single, Csize_t(1), val_pre_back, Csize_t(1))
-    
+
     # Vor
     x_pert_exact[j_target] += 2e-8
     FMICore.fmi3SetFMUState(inst, state_ref[])
@@ -141,7 +131,7 @@ for N in ball_counts
     FMICore.fmi3GetFloat64!(inst, unk_vr_single, Csize_t(1), val_pre_for, Csize_t(1))
 
     val_fd = (val_pre_for[1] - val_pre_back[1]) / 2e-8
-    
+
     FMICore.fmi3FreeFMUState(inst, state_ref)
     state_ref[] = C_NULL
 
@@ -197,5 +187,4 @@ p_final = plot(p1, p2, layout=(2, 1), size=(700, 1100), dpi=300)
 
 display(p_final)
 
-mkpath(joinpath(@__DIR__, "bench_img"))
-savefig(p_final, "benchmarks/bench_img/2_previousStateBenchmark.png")
+savefig(p_final, "benchmarks/img/2_previousStateBenchmark.svg")
