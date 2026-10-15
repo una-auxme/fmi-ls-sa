@@ -1,198 +1,177 @@
 include("common.jl")
 
-results_lssa = Float64[]
-results_workaround = Float64[]
+exps = Dict{Symbol,Experiment}()
+exps[:scalar] = Experiment("4_benchmark_event_time_scalar")
+exps[:JVP] = Experiment("4_benchmark_event_time_JVP")
 
 for N in ball_counts
-    fmu_name = "NBouncingBalls_$(N)"
-    println("\n-> Benchmarke Event Time (Abschnitt 4.4): $fmu_name (N=$N)")
 
-    fmu = loadFMU(fmu_name, "LSSAReferenceFMUs", "0.1.0", "3.0")
-    inst = FMIImport.fmi3InstantiateModelExchange!(fmu; instanceName="Bench_$(N)", loggingOn=false)
+    # prepare
+    fmu, inst = setupBouncingBall(N)
+    setupContinuousTimeMode(inst)
+    x0 = collect(i for i in 1.0:1.0:(N*2))
+
+    # value references
+    unk_vr_scalar = UInt32[VR_NEXT_EVENT_TIME]
+    x_vr = fmu.modelDescription.stateValueReferences
+    x_vr_scalar = zeros(UInt32, 1)
 
     nx = Csize_t(2 * N)
+    nz = Csize_t(N)
+    n_scalar = Csize_t(1)
 
-    FMICore.fmi3EnterInitializationMode(inst, fmi3False, 0.0, 0.0, fmi3False, 0.0)
-    FMICore.fmi3ExitInitializationMode(inst)
+    # CASE A: Scalar Performance
 
-    # In continuous mode wechseln
-    inst.discreteStatesNeedUpdate = FMICore.fmi3True
-    while inst.discreteStatesNeedUpdate == FMICore.fmi3True
-        FMICore.fmi3UpdateDiscreteStates(
-            inst, inst._ptr_discreteStatesNeedUpdate, inst._ptr_terminateSimulation,
-            inst._ptr_nominalsOfContinuousStatesChanged, inst._ptr_valuesOfContinuousStatesChanged,
-            inst._ptr_nextEventTimeDefined, inst._ptr_nextEventTime
-        )
+    ### LS-SA (Scalar) ###
+
+    # buffers
+    seed_scalar = ones(n_scalar)
+    sens_scalar = zeros(n_scalar)
+
+    f_lssa_scalar = function (x)
+        FMICore.fmi3SetContinuousStates(inst, x, nx)
+        val_lssa = 0.0
+
+        for i in 1:nx
+            x_vr_scalar[1] = x_vr[i]
+            FMICore.fmi3GetDirectionalDerivative!(
+                inst, unk_vr_scalar, n_scalar, x_vr_scalar, n_scalar, seed_scalar, n_scalar, sens_scalar, n_scalar
+            )
+            val_lssa = sens_scalar[1]
+        end
+
+        return val_lssa
     end
-    FMICore.fmi3EnterContinuousTimeMode(inst; soft=true)
+    f_lssa_scalar(x0)
 
-    t_next_base = 0.0
-    if unsafe_load(inst._ptr_nextEventTimeDefined) == FMICore.fmi3True
-        t_next_base = unsafe_load(inst._ptr_nextEventTime)
-    end
+    ### Workaround (Scalar) ###
 
-    # workaround benchmark
-    print("1. Workaround (Zentrale Differenzen): ")
-
-    x_base = zeros(Float64, nx)
-    x_pert = zeros(Float64, nx)
-    FMICore.fmi3GetContinuousStates!(inst, x_base, nx)
-
+    # buffers
+    x_buf = zeros(nx)
+    roots_found = zeros(Int32, nz)
     state_ref = Ref{FMICore.fmi3FMUState}(C_NULL)
-    rootsFound = zeros(Int32, N)
-    n_events = Csize_t(N)
 
-    t_workaround = @belapsed begin
-        FMICore.fmi3GetFMUState!($inst, $state_ref)
-        copyto!($x_pert, $x_base)
+    f_wa_scalar = function (x)
+        FMICore.fmi3GetFMUState!(inst, state_ref)
+        val_fd = 0.0
 
-        # über alle zustände
-        for j in 1:($nx)
-            # Zurück
-            FMICore.fmi3SetFMUState($inst, $state_ref[])
-            $x_pert[j] -= 1e-8
-            FMICore.fmi3SetContinuousStates($inst, $x_pert, $nx)
-            FMICore.fmi3EnterEventMode($inst, FMICore.fmi3False, FMICore.fmi3False, $rootsFound, $n_events, FMICore.fmi3False; soft=true)
-
-            $inst.discreteStatesNeedUpdate = FMICore.fmi3True
-            while $inst.discreteStatesNeedUpdate == FMICore.fmi3True
-                FMICore.fmi3UpdateDiscreteStates($inst, $inst._ptr_discreteStatesNeedUpdate, $inst._ptr_terminateSimulation, $inst._ptr_nominalsOfContinuousStatesChanged, $inst._ptr_valuesOfContinuousStatesChanged, $inst._ptr_nextEventTimeDefined, $inst._ptr_nextEventTime)
-            end
+        for i in 1:nx
+            # step back
+            x_buf[:] = x
+            x_buf[i] -= FD_STEP
+            FMICore.fmi3SetFMUState(inst, state_ref[])
+            FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
+            FMICore.fmi3EnterEventMode(inst, FMICore.fmi3False, FMICore.fmi3False, roots_found, nz, FMICore.fmi3False; soft=true)
+            setupContinuousTimeMode(inst)
 
             t_next_back = 0.0
-            if unsafe_load($inst._ptr_nextEventTimeDefined) == FMICore.fmi3True
-                t_next_back = unsafe_load($inst._ptr_nextEventTime)
+            if unsafe_load(inst._ptr_nextEventTimeDefined) == FMICore.fmi3True
+                t_next_back = unsafe_load(inst._ptr_nextEventTime)
             else
                 error("No new event time defined!")
             end
-            FMICore.fmi3EnterContinuousTimeMode($inst; soft=true)
 
-            # Vor
-            FMICore.fmi3SetFMUState($inst, $state_ref[])
-            $x_pert[j] += 2e-8
-            FMICore.fmi3SetContinuousStates($inst, $x_pert, $nx)
-            FMICore.fmi3EnterEventMode($inst, FMICore.fmi3False, FMICore.fmi3False, $rootsFound, $n_events, FMICore.fmi3False; soft=true)
-
-            $inst.discreteStatesNeedUpdate = FMICore.fmi3True
-            while $inst.discreteStatesNeedUpdate == FMICore.fmi3True
-                FMICore.fmi3UpdateDiscreteStates($inst, $inst._ptr_discreteStatesNeedUpdate, $inst._ptr_terminateSimulation, $inst._ptr_nominalsOfContinuousStatesChanged, $inst._ptr_valuesOfContinuousStatesChanged, $inst._ptr_nextEventTimeDefined, $inst._ptr_nextEventTime)
-            end
+            # step fore
+            x_buf[:] = x
+            x_buf[i] += FD_STEP
+            FMICore.fmi3SetFMUState(inst, state_ref[])
+            FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
+            FMICore.fmi3EnterEventMode(inst, FMICore.fmi3False, FMICore.fmi3False, roots_found, nz, FMICore.fmi3False; soft=true)
+            setupContinuousTimeMode(inst)
 
             t_next_for = 0.0
-            if unsafe_load($inst._ptr_nextEventTimeDefined) == FMICore.fmi3True
-                t_next_for = unsafe_load($inst._ptr_nextEventTime)
+            if unsafe_load(inst._ptr_nextEventTimeDefined) == FMICore.fmi3True
+                t_next_for = unsafe_load(inst._ptr_nextEventTime)
             else
                 error("No new event time defined!")
             end
-            FMICore.fmi3EnterContinuousTimeMode($inst; soft=true)
 
-            dummy_val = (t_next_for - t_next_back) / 2e-8
-
-            $x_pert[j] -= 1e-8
+            # compute derivative
+            val_fd = (t_next_for - t_next_back) / (FD_STEP * 2)
         end
 
-        FMICore.fmi3FreeFMUState($inst, $state_ref)
-        $state_ref[] = C_NULL
+        FMICore.fmi3FreeFMUState(inst, state_ref)
+        state_ref[] = C_NULL
+
+        return val_fd
     end
-    push!(results_workaround, t_workaround)
+    f_wa_scalar(x0)
 
-    # Nochmal für plot ausrechnen
-    j_target = 2 * N - 1
-    FMICore.fmi3GetFMUState!(inst, state_ref)
+    run_benchmark(exps[:scalar], f_lssa_scalar, f_wa_scalar, N)
 
-    # Zurück
-    x_pert_exact = copy(x_base)
-    x_pert_exact[j_target] -= 1e-8
-    FMICore.fmi3SetFMUState(inst, state_ref[])
-    FMICore.fmi3SetContinuousStates(inst, x_pert_exact, nx)
-    FMICore.fmi3EnterEventMode(inst, FMICore.fmi3False, FMICore.fmi3False, rootsFound, n_events, FMICore.fmi3False; soft=true)
-    inst.discreteStatesNeedUpdate = FMICore.fmi3True
-    while inst.discreteStatesNeedUpdate == FMICore.fmi3True
-        FMICore.fmi3UpdateDiscreteStates(inst, inst._ptr_discreteStatesNeedUpdate, inst._ptr_terminateSimulation, inst._ptr_nominalsOfContinuousStatesChanged, inst._ptr_valuesOfContinuousStatesChanged, inst._ptr_nextEventTimeDefined, inst._ptr_nextEventTime)
+    # CASE B: JVP Performance
+
+    ### LS-SA (JVP) ###
+
+    # buffers
+    JVP_seed = ones(nx)
+    JVP = zeros(n_scalar)
+
+    f_lssa_JVP = function (x)
+        FMICore.fmi3SetContinuousStates(inst, x, nx)
+        FMICore.fmi3GetDirectionalDerivative!(
+            inst, unk_vr_scalar, n_scalar, x_vr, nx, JVP_seed, nx, JVP, n_scalar
+        )
+
+        return JVP
     end
-    t_next_back = unsafe_load(inst._ptr_nextEventTime)
-    FMICore.fmi3EnterContinuousTimeMode(inst; soft=true)
+    f_lssa_JVP(x0)
 
-    # Vor 
-    x_pert_exact[j_target] += 2e-8
-    FMICore.fmi3SetFMUState(inst, state_ref[])
-    FMICore.fmi3SetContinuousStates(inst, x_pert_exact, nx)
-    FMICore.fmi3EnterEventMode(inst, FMICore.fmi3False, FMICore.fmi3False, rootsFound, n_events, FMICore.fmi3False; soft=true)
-    inst.discreteStatesNeedUpdate = FMICore.fmi3True
-    while inst.discreteStatesNeedUpdate == FMICore.fmi3True
-        FMICore.fmi3UpdateDiscreteStates(inst, inst._ptr_discreteStatesNeedUpdate, inst._ptr_terminateSimulation, inst._ptr_nominalsOfContinuousStatesChanged, inst._ptr_valuesOfContinuousStatesChanged, inst._ptr_nextEventTimeDefined, inst._ptr_nextEventTime)
-    end
-    t_next_for = unsafe_load(inst._ptr_nextEventTime)
-    FMICore.fmi3EnterContinuousTimeMode(inst; soft=true)
+    ### Workaround (JVP) ###
 
-    val_fd = (t_next_for - t_next_back) / 2e-8
+    # buffers
+    J_buf = zeros(n_scalar, nx)
 
-    FMICore.fmi3FreeFMUState(inst, state_ref)
-    state_ref[] = C_NULL
+    f_wa_JVP = function (x)
+        FMICore.fmi3GetFMUState!(inst, state_ref)
 
-    println("$(round(t_workaround * 1000, digits=6)) ms | Wert: $val_fd")
+        for i in 1:nx
+            # step back
+            x_buf[:] = x
+            x_buf[i] -= FD_STEP
+            FMICore.fmi3SetFMUState(inst, state_ref[])
+            FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
+            FMICore.fmi3EnterEventMode(inst, FMICore.fmi3False, FMICore.fmi3False, roots_found, nz, FMICore.fmi3False; soft=true)
+            setupContinuousTimeMode(inst)
 
+            t_next_back = 0.0
+            if unsafe_load(inst._ptr_nextEventTimeDefined) == FMICore.fmi3True
+                t_next_back = unsafe_load(inst._ptr_nextEventTime)
+            else
+                error("No new event time defined!")
+            end
 
-    # lssa benchmark
-    print("2. LS-SA:")
+            # step fore
+            x_buf[:] = x
+            x_buf[i] += FD_STEP
+            FMICore.fmi3SetFMUState(inst, state_ref[])
+            FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
+            FMICore.fmi3EnterEventMode(inst, FMICore.fmi3False, FMICore.fmi3False, roots_found, nz, FMICore.fmi3False; soft=true)
+            setupContinuousTimeMode(inst)
 
-    kn_vr = zeros(UInt32, 2 * N)
-    for i in 1:N
-        kn_vr[2*i-1] = START_VR + (i - 1) * VARS_PER_BALL + OFF_H
-        kn_vr[2*i] = START_VR + (i - 1) * VARS_PER_BALL + OFF_V
-    end
+            t_next_for = 0.0
+            if unsafe_load(inst._ptr_nextEventTimeDefined) == FMICore.fmi3True
+                t_next_for = unsafe_load(inst._ptr_nextEventTime)
+            else
+                error("No new event time defined!")
+            end
 
-    unk_vr = UInt32[VR_NEXT_EVENT_TIME]
-
-    seed_arr = Float64[1.0]
-    sens_arr = Float64[0.0]
-    kn_arr = UInt32[0]
-
-    t_lssa = @belapsed begin
-        for j in 1:($nx)
-            $kn_arr[1] = $kn_vr[j]
-            FMICore.fmi3GetDirectionalDerivative!($inst, $unk_vr, Csize_t(1), $kn_arr, Csize_t(1), $seed_arr, Csize_t(1), $sens_arr, Csize_t(1))
-            dummy_val = $sens_arr[1]
+            # compute derivative
+            J_buf[1, i] = (t_next_for - t_next_back) / (FD_STEP * 2)
         end
+
+        FMICore.fmi3FreeFMUState(inst, state_ref)
+        state_ref[] = C_NULL
+
+        return J_buf * JVP_seed
     end
+    f_wa_JVP(x0)
 
-    # nochmal wert für plot berechnen
-    kn_arr[1] = kn_vr[j_target]
-    FMICore.fmi3GetDirectionalDerivative!(
-        inst, unk_vr, Csize_t(1), kn_arr, Csize_t(1), seed_arr, Csize_t(1), sens_arr, Csize_t(1)
-    )
-    val_lssa = sens_arr[1]
+    run_benchmark(exps[:JVP], f_lssa_JVP, f_wa_JVP, N)
 
-    push!(results_lssa, t_lssa)
-    println("$(round(t_lssa * 1000, digits=6)) ms | Wert: $val_lssa")
-
-    FMIImport.fmi3FreeInstance!(inst)
-    GC.gc()
+    cleanup(fmu, inst)
 end
 
-# plot
-speedup_factors = results_workaround ./ results_lssa
-
-p1 = plot(
-    xaxis=:log10, #yaxis=:log10,
-    title="Cost of Event Time Sensitivity (Section 4.4)",
-    xlabel="System Size (N)",
-    ylabel="Computation Time (Seconds)",
-    legend=:topleft, grid=true, minorgrid=true, dpi=300
-)
-plot!(p1, ball_counts, results_workaround, marker=:square, linewidth=2, color=:red, label="Workaround")
-plot!(p1, ball_counts, results_lssa, marker=:circle, linewidth=2, color=:blue, label="LS-SA")
-
-p2 = plot(
-    xaxis=:log10, #yaxis=:log10,
-    title="Performance Speedup Factor",
-    xlabel="System Size (N)",
-    ylabel="Speedup (Workaround / LS-SA)",
-    legend=:topleft, grid=true, minorgrid=true
-)
-plot!(p2, ball_counts, speedup_factors, marker=:diamond, linewidth=2, color=:green, label="Speedup Factor")
-
-p_final = plot(p1, p2, layout=(2, 1), size=(700, 1100), dpi=300)
-display(p_final)
-
-savefig(p_final, "benchmarks/img/4_benchmark_event_time_accuracy.svg")
+for exp in values(exps)
+    plot_and_save(exp)
+end

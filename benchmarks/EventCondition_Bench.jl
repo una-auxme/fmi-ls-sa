@@ -1,8 +1,7 @@
 include("common.jl")
 
-# CASE A: Scalar Performance
-
 exps = Dict{Symbol,Experiment}()
+exps[:scalar] = Experiment("1_benchmark_event_indicators_scalar")
 exps[:JVP] = Experiment("1_benchmark_event_indicators_JVP")
 
 for N in ball_counts
@@ -16,40 +15,40 @@ for N in ball_counts
     z_vr = fmu.modelDescription.eventIndicatorValueReferences
     z_vr_scalar = z_vr[1:1]
     x_vr = fmu.modelDescription.stateValueReferences
+    x_vr_scalar = x_vr[1:1]
     nx = Csize_t(2 * N)
     nz = Csize_t(N)
     nz_scalar = Csize_t(1)
 
-    ### LS-SA ###
+    # CASE A: Scalar Performance
+
+    ### LS-SA (Scalar) ###
 
     # buffers
-    JVP_seed = ones(nx)
-    JVP = zeros(nz)
-    VJP = zeros(nx)
+    seed_scalar = ones(nz_scalar)
+    sens_scalar = zeros(nz_scalar)
 
-    print("1. LS-SA: ")
-
-    f_lssa_JVP = function (x)
+    f_lssa_scalar = function (x)
         FMICore.fmi3SetContinuousStates(inst, x, nx)
-        FMICore.fmi3GetDirectionalDerivative!(inst, z_vr, nz, x_vr, nx, JVP_seed, nx, JVP, nx)
+        FMICore.fmi3GetDirectionalDerivative!(inst, z_vr_scalar, nz_scalar, x_vr_scalar, nz_scalar, seed_scalar, nz_scalar, sens_scalar, nz_scalar)
 
         # revert step to continue simualtion
         # FMICore.fmi3SetContinuousStates(inst, x_pert_back, nx)
 
-        return JVP
+        return sens_scalar[1]
         #return nothing
     end
-    f_lssa_JVP(x0)
+    f_lssa_scalar(x0)
 
-    ### Workaround ###
+    ### Workaround (Scalar) ###
 
     # buffers
-    J_buf = zeros(nz, nx)
     x_buf = zeros(nx)
     z_back = zeros(Float64, nz)
     z_for = zeros(Float64, nz)
 
-    f_wa_JVP = function (x)
+    f_wa_scalar = function (x)
+        val_fd = 0.0
 
         for i in 1:nx
             # step back
@@ -65,7 +64,54 @@ for N in ball_counts
             FMICore.fmi3GetEventIndicators!(inst, z_for, nz)
 
             # compute derivative
-            J_buf[:, i] = (z_for .- z_back) ./ (FD_STEP*2)
+            val_fd = (z_for[1] - z_back[1]) / (FD_STEP * 2)
+        end
+
+        return val_fd
+    end
+    f_wa_scalar(x0)
+
+    run_benchmark(exps[:scalar], f_lssa_scalar, f_wa_scalar, N)
+
+    # CASE B: JVP Performance
+
+    ### LS-SA (JVP) ###
+
+    # buffers
+    JVP_seed = ones(nx)
+    JVP = zeros(nz)
+
+    f_lssa_JVP = function (x)
+        FMICore.fmi3SetContinuousStates(inst, x, nx)
+        FMICore.fmi3GetDirectionalDerivative!(
+            inst, z_vr, nz, x_vr, nx, JVP_seed, nx, JVP, nz
+        )
+
+        return JVP
+    end
+    f_lssa_JVP(x0)
+
+    ### Workaround (JVP) ###
+
+    # buffers
+    J_buf = zeros(nz, nx)
+
+    f_wa_JVP = function (x)
+        for i in 1:nx
+            # step back
+            x_buf[:] = x
+            x_buf[i] -= FD_STEP
+            FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
+            FMICore.fmi3GetEventIndicators!(inst, z_back, nz)
+
+            # step fore
+            x_buf[:] = x
+            x_buf[i] += FD_STEP
+            FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
+            FMICore.fmi3GetEventIndicators!(inst, z_for, nz)
+
+            # compute derivative
+            J_buf[:, i] = (z_for .- z_back) ./ (FD_STEP * 2)
         end
 
         # revert step to continue simualtion

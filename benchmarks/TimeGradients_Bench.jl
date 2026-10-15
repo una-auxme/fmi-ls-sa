@@ -1,120 +1,118 @@
 include("common.jl")
 
-results_lssa = Float64[]
-results_workaround = Float64[]
+exps = Dict{Symbol,Experiment}()
+exps[:scalar] = Experiment("3_benchmark_time_gradients_scalar")
+exps[:JVP] = Experiment("3_benchmark_time_gradients_JVP")
 
 for N in ball_counts
-    fmu_name = "NBouncingBalls_$(N)"
-    println("\n-> Benchmarke Time Gradients (Abschnitt 4.3): $fmu_name (N=$N)")
 
-    fmu = loadFMU(fmu_name, "LSSAReferenceFMUs", "0.1.0", "3.0")
-    inst = FMIImport.fmi3InstantiateModelExchange!(fmu; instanceName="Bench_$(N)", loggingOn=false)
+    # prepare
+    fmu, inst = setupBouncingBall(N)
+    setupContinuousTimeMode(inst)
+    x0 = collect(i for i in 1.0:1.0:(N*2))
 
-    FMICore.fmi3EnterInitializationMode(inst, fmi3False, 0.0, 0.0, fmi3False, 0.0)
-    FMICore.fmi3ExitInitializationMode(inst)
-
-    # In continuous mode wechseln
-    inst.discreteStatesNeedUpdate = FMICore.fmi3True
-    while inst.discreteStatesNeedUpdate == FMICore.fmi3True
-        FMICore.fmi3UpdateDiscreteStates(
-            inst, inst._ptr_discreteStatesNeedUpdate, inst._ptr_terminateSimulation,
-            inst._ptr_nominalsOfContinuousStatesChanged, inst._ptr_valuesOfContinuousStatesChanged,
-            inst._ptr_nextEventTimeDefined, inst._ptr_nextEventTime
-        )
-    end
-    FMICore.fmi3EnterContinuousTimeMode(inst; soft=true)
-
-    unk_vr = [UInt32(START_VR + (i-1)*VARS_PER_BALL + OFF_DER_H) for i in 1:N]
-    val_res = zeros(Float64, N)
-    val_base = zeros(Float64, N)
-
+    # value references
+    unk_vr = UInt32[START_VR + (i - 1) * VARS_PER_BALL + OFF_DER_H for i in 1:N] 
+    unk_vr_scalar = unk_vr[N:N]
     kn_vr = UInt32[VR_TIME]
 
-    FMICore.fmi3GetFloat64!(inst, unk_vr, Csize_t(N), val_base, Csize_t(N))
+    nx = Csize_t(2 * N)
+    n_unk = Csize_t(N)
+    n_kn = Csize_t(1)
+    n_scalar = Csize_t(1)
 
-    # workaround benchmark
-    print("1. Workaround (Zentrale Differenzen): ")
+    # CASE A: Scalar Performance
 
-    val_back = zeros(Float64, N)
-    val_for = zeros(Float64, N)
+    ### LS-SA (Scalar) ###
 
-    # schritt zurück, dann vor und / 2 * 1e-8 (zentrale Differenzen)
-    t_workaround = @belapsed begin
-        # Schritt ZURÜCK
-        FMICore.fmi3SetTime($inst, -1e-8)
-        FMICore.fmi3GetFloat64!($inst, $unk_vr, Csize_t($N), $val_back, Csize_t($N))
+    # buffers
+    seed_scalar = ones(n_scalar)
+    sens_scalar = zeros(n_scalar)
 
-        # Schritt VOR
-        FMICore.fmi3SetTime($inst, 1e-8)
-        FMICore.fmi3GetFloat64!($inst, $unk_vr, Csize_t($N), $val_for, Csize_t($N))
+    f_lssa_scalar = function (x)
+        FMICore.fmi3GetDirectionalDerivative!(
+            inst, unk_vr_scalar, n_scalar, kn_vr, n_kn, seed_scalar, n_scalar, sens_scalar, n_scalar
+        )
 
-        dummy_val = ($val_for[$N] - $val_back[$N]) / 2e-8
-
-        FMICore.fmi3SetTime($inst, 0.0)
+        return sens_scalar[1]
     end
+    f_lssa_scalar(x0)
 
-    push!(results_workaround, t_workaround)
+    ### Workaround (Scalar) ###
 
-    # Zurück
-    FMICore.fmi3SetTime(inst, -1e-8)
-    FMICore.fmi3GetFloat64!(inst, unk_vr, Csize_t(N), val_back, Csize_t(N))
+    # buffers
+    val_back_scalar = zeros(Float64, n_scalar)
+    val_for_scalar = zeros(Float64, n_scalar)
 
-    # Vor
-    FMICore.fmi3SetTime(inst, 1e-8)
-    FMICore.fmi3GetFloat64!(inst, unk_vr, Csize_t(N), val_for, Csize_t(N))
+    f_wa_scalar = function (x)
+        # step back
+        FMICore.fmi3SetTime(inst, -FD_STEP)
+        FMICore.fmi3GetFloat64!(inst, unk_vr_scalar, n_scalar, val_back_scalar, n_scalar)
 
-    val_fd = (val_for[N] - val_back[N]) / 2e-8
+        # step fore
+        FMICore.fmi3SetTime(inst, FD_STEP)
+        FMICore.fmi3GetFloat64!(inst, unk_vr_scalar, n_scalar, val_for_scalar, n_scalar)
 
-    FMICore.fmi3SetTime(inst, 0.0)
+        # compute derivative
+        val_fd = (val_for_scalar[1] - val_back_scalar[1]) / (FD_STEP * 2)
 
-    println("$(round(t_workaround * 1000, digits=6)) ms | Wert: $val_fd")
+        # revert step
+        FMICore.fmi3SetTime(inst, 0.0)
 
-    # lssa benchmark
-    print("2. LS-SA: ")
-
-    seed_arr = Float64[1.0]
-    sens_arr = zeros(Float64, N)
-
-    t_lssa = @belapsed begin
-        FMICore.fmi3GetDirectionalDerivative!($inst, $unk_vr, Csize_t($N), $kn_vr, Csize_t(1), $seed_arr, Csize_t(1), $sens_arr, Csize_t($N))
-        dummy_val = $sens_arr[$N]
+        return val_fd
     end
+    f_wa_scalar(x0)
 
-    # wert für plot nochmal berechnen
-    FMICore.fmi3GetDirectionalDerivative!(inst, unk_vr, Csize_t(N), kn_vr, Csize_t(1), seed_arr, Csize_t(1), sens_arr, Csize_t(N))
-    val_lssa = sens_arr[N]
+    run_benchmark(exps[:scalar], f_lssa_scalar, f_wa_scalar, N)
 
-    push!(results_lssa, t_lssa)
-    println("$(round(t_lssa * 1000, digits=6)) ms | Wert: $val_lssa")
+    # CASE B: JVP Performance
 
-    FMIImport.fmi3FreeInstance!(inst)
-    GC.gc()
+    ### LS-SA (JVP) ###
+
+    # buffers
+    JVP_seed = ones(n_kn)
+    JVP = zeros(n_unk)
+
+    f_lssa_JVP = function (x)
+        FMICore.fmi3GetDirectionalDerivative!(
+            inst, unk_vr, n_unk, kn_vr, n_kn, JVP_seed, n_kn, JVP, n_unk
+        )
+
+        return JVP
+    end
+    f_lssa_JVP(x0)
+
+    ### Workaround (JVP) ###
+
+    # buffers
+    J_buf = zeros(n_unk, n_kn)
+    val_back = zeros(Float64, n_unk)
+    val_for = zeros(Float64, n_unk)
+
+    f_wa_JVP = function (x)
+        # step back
+        FMICore.fmi3SetTime(inst, -FD_STEP)
+        FMICore.fmi3GetFloat64!(inst, unk_vr, n_unk, val_back, n_unk)
+
+        # step fore
+        FMICore.fmi3SetTime(inst, FD_STEP)
+        FMICore.fmi3GetFloat64!(inst, unk_vr, n_unk, val_for, n_unk)
+
+        # compute derivative
+        J_buf[:, 1] = (val_for .- val_back) ./ (FD_STEP * 2)
+
+        # revert step
+        FMICore.fmi3SetTime(inst, 0.0)
+
+        return J_buf * JVP_seed
+    end
+    f_wa_JVP(x0)
+
+    run_benchmark(exps[:JVP], f_lssa_JVP, f_wa_JVP, N)
+
+    cleanup(fmu, inst)
 end
 
-# plot
-speedup_factors = results_workaround ./ results_lssa
-
-p1 = plot(
-    xaxis=:log10, #yaxis=:log10, 
-    title="Cost of Time Gradients (Section 4.3)",
-    xlabel="System Size (N)",
-    ylabel="Computation Time (Seconds)",
-    legend=:topleft, grid=true, minorgrid=true, dpi=300
-)
-
-plot!(p1, ball_counts, results_workaround, marker=:square, linewidth=2, color=:red, label="Workaround")
-plot!(p1, ball_counts, results_lssa, marker=:circle, linewidth=2, color=:blue, label="LS-SA")
-
-p2 = plot(
-    xaxis=:log10,
-    title="Performance Speedup Factor",
-    xlabel="System Size (N)",
-    ylabel="Speedup (Workaround / LS-SA)",
-    legend=:topleft, grid=true, minorgrid=true
-)
-plot!(p2, ball_counts, speedup_factors, marker=:diamond, linewidth=2, color=:green, label="Speedup Factor")
-
-p_final = plot(p1, p2, layout=(2, 1), size=(700, 1100), dpi=300)
-display(p_final)
-
-savefig(p_final, "benchmarks/img/3_benchmark_time_gradients.svg")
+for exp in values(exps)
+    plot_and_save(exp)
+end
