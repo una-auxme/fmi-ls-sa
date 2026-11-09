@@ -3,6 +3,7 @@ include("common.jl")
 exps = Dict{Symbol,Experiment}()
 exps[:scalar] = Experiment("4_benchmark_event_time_scalar")
 exps[:JVP] = Experiment("4_benchmark_event_time_JVP")
+exps[:VJP] = Experiment("4_benchmark_event_time_VJP")
 
 for N in ball_counts
 
@@ -168,6 +169,73 @@ for N in ball_counts
     f_wa_JVP(x0)
 
     run_benchmark(exps[:JVP], f_lssa_JVP, f_wa_JVP, N)
+
+    # CASE C: VJP Performance
+
+    ### LS-SA (VJP) ###
+
+    # buffers
+    VJP_seed = ones(n_scalar)
+    VJP = zeros(nx)
+
+    f_lssa_VJP = function (x)
+        FMICore.fmi3SetContinuousStates(inst, x, nx)
+        FMICore.fmi3GetAdjointDerivative!(
+            inst, unk_vr_scalar, n_scalar, x_vr, nx, VJP_seed, n_scalar, VJP, nx
+        )
+
+        return VJP
+    end
+    f_lssa_VJP(x0)
+
+    ### Workaround (VJP) ###
+
+    f_wa_VJP = function (x)
+        FMICore.fmi3GetFMUState!(inst, state_ref)
+
+        for i in 1:nx
+            # step back
+            x_buf[:] = x
+            x_buf[i] -= FD_STEP
+            FMICore.fmi3SetFMUState(inst, state_ref[])
+            FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
+            FMICore.fmi3EnterEventMode(inst, FMICore.fmi3False, FMICore.fmi3False, roots_found, nz, FMICore.fmi3False; soft=true)
+            setupContinuousTimeMode(inst)
+
+            t_next_back = 0.0
+            if unsafe_load(inst._ptr_nextEventTimeDefined) == FMICore.fmi3True
+                t_next_back = unsafe_load(inst._ptr_nextEventTime)
+            else
+                error("No new event time defined!")
+            end
+
+            # step fore
+            x_buf[:] = x
+            x_buf[i] += FD_STEP
+            FMICore.fmi3SetFMUState(inst, state_ref[])
+            FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
+            FMICore.fmi3EnterEventMode(inst, FMICore.fmi3False, FMICore.fmi3False, roots_found, nz, FMICore.fmi3False; soft=true)
+            setupContinuousTimeMode(inst)
+
+            t_next_for = 0.0
+            if unsafe_load(inst._ptr_nextEventTimeDefined) == FMICore.fmi3True
+                t_next_for = unsafe_load(inst._ptr_nextEventTime)
+            else
+                error("No new event time defined!")
+            end
+
+            # compute derivative
+            J_buf[1, i] = (t_next_for - t_next_back) / (FD_STEP * 2)
+        end
+
+        FMICore.fmi3FreeFMUState(inst, state_ref)
+        state_ref[] = C_NULL
+
+        return J_buf' * VJP_seed
+    end
+    f_wa_VJP(x0)
+
+    run_benchmark(exps[:VJP], f_lssa_VJP, f_wa_VJP, N)
 
     cleanup(fmu, inst)
 end

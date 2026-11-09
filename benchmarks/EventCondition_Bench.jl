@@ -3,6 +3,7 @@ include("common.jl")
 exps = Dict{Symbol,Experiment}()
 exps[:scalar] = Experiment("1_benchmark_event_indicators_scalar")
 exps[:JVP] = Experiment("1_benchmark_event_indicators_JVP")
+exps[:VJP] = Experiment("1_benchmark_event_indicators_VJP")
 
 for N in ball_counts
 
@@ -123,6 +124,50 @@ for N in ball_counts
     f_wa_JVP(x0)
 
     run_benchmark(exps[:JVP], f_lssa_JVP, f_wa_JVP, N)
+
+    # CASE C: VJP Performance
+
+    ### LS-SA (VJP) ###
+
+    # buffers
+    VJP_seed = ones(nz)
+    VJP = zeros(nx)
+
+    f_lssa_VJP = function (x)
+        FMICore.fmi3SetContinuousStates(inst, x, nx)
+        FMICore.fmi3GetAdjointDerivative!(
+            inst, z_vr, nz, x_vr, nx, VJP_seed, nz, VJP, nx
+        )
+
+        return VJP
+    end
+    f_lssa_VJP(x0)
+
+    ### Workaround (VJP) ###
+
+    f_wa_VJP = function (x)
+        for i in 1:nx
+            # step back
+            x_buf[:] = x
+            x_buf[i] -= FD_STEP
+            FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
+            FMICore.fmi3GetEventIndicators!(inst, z_back, nz)
+
+            # step fore
+            x_buf[:] = x
+            x_buf[i] += FD_STEP
+            FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
+            FMICore.fmi3GetEventIndicators!(inst, z_for, nz)
+
+            # compute derivative
+            J_buf[:, i] = (z_for .- z_back) ./ (FD_STEP * 2)
+        end
+
+        return J_buf' * VJP_seed
+    end
+    f_wa_VJP(x0)
+
+    run_benchmark(exps[:VJP], f_lssa_VJP, f_wa_VJP, N)
 
     cleanup(fmu, inst)
 end

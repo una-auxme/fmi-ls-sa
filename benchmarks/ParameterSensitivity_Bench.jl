@@ -3,6 +3,7 @@ include("common.jl")
 exps = Dict{Symbol,Experiment}()
 exps[:scalar] = Experiment("5_benchmark_parameter_scalar")
 exps[:JVP] = Experiment("5_benchmark_parameter_JVP")
+exps[:VJP] = Experiment("5_benchmark_parameter_VJP")
 
 for N in ball_counts
 
@@ -166,6 +167,66 @@ for N in ball_counts
     f_wa_JVP(x0)
 
     run_benchmark(exps[:JVP], f_lssa_JVP, f_wa_JVP, N)
+
+    # CASE C: VJP Performance
+
+    ### LS-SA (VJP) ###
+
+    # buffers
+    VJP_seed = ones(nx)
+    VJP = zeros(np)
+
+    f_lssa_VJP = function (x)
+        FMICore.fmi3SetContinuousStates(inst, x, nx)
+        FMICore.fmi3GetAdjointDerivative!(
+            inst, dx_vr, nx, p_vr, np, VJP_seed, nx, VJP, np
+        )
+
+        return VJP
+    end
+    f_lssa_VJP(x0)
+
+    ### Workaround (VJP) ###
+
+    f_wa_VJP = function (x)
+        FMICore.fmi3SetContinuousStates(inst, x, nx)
+        FMICore.fmi3GetFMUState!(inst, state_ref)
+
+        for i in 1:np
+            p_vr_scalar[1] = p_vr[i]
+
+            # step back
+            FMICore.fmi3SetFMUState(inst, state_ref[])
+            FMICore.fmi3GetFloat64!(inst, p_vr_scalar, n_scalar, p_buf, n_scalar)
+            FMICore.fmi3EnterEventMode(inst, fmi3True, fmi3False, roots_found, nz, fmi3False; soft=true)
+            p_buf[1] -= FD_STEP
+            FMICore.fmi3SetFloat64(inst, p_vr_scalar, n_scalar, p_buf, n_scalar)
+            setupContinuousTimeMode(inst)
+            FMICore.fmi3GetContinuousStateDerivatives!(inst, dx_back, nx)
+
+            # step fore
+            FMICore.fmi3SetFMUState(inst, state_ref[])
+            FMICore.fmi3GetFloat64!(inst, p_vr_scalar, n_scalar, p_buf, n_scalar)
+            FMICore.fmi3EnterEventMode(inst, fmi3True, fmi3False, roots_found, nz, fmi3False; soft=true)
+            p_buf[1] += FD_STEP
+            FMICore.fmi3SetFloat64(inst, p_vr_scalar, n_scalar, p_buf, n_scalar)
+            setupContinuousTimeMode(inst)
+            FMICore.fmi3GetContinuousStateDerivatives!(inst, dx_for, nx)
+
+            # compute derivative
+            J_buf[:, i] = (dx_for .- dx_back) ./ (FD_STEP * 2)
+
+            FMICore.fmi3SetFMUState(inst, state_ref[])
+        end
+
+        FMICore.fmi3FreeFMUState(inst, state_ref)
+        state_ref[] = C_NULL
+
+        return J_buf' * VJP_seed
+    end
+    f_wa_VJP(x0)
+
+    run_benchmark(exps[:VJP], f_lssa_VJP, f_wa_VJP, N)
 
     cleanup(fmu, inst)
 end

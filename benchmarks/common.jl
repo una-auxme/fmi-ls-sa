@@ -25,7 +25,7 @@ const OFF_PRE_V = 9
 const VR_TIME = 0
 const VR_NEXT_EVENT_TIME = 5
 
-const ball_counts = [1, 10, 100, 1000] # [1, 10, 100, 1000]
+const ball_counts = [1, 3, 10, 30, 100, 300, 1000] # [1, 10, 100, 1000]
 
 mutable struct Experiment
 
@@ -143,7 +143,11 @@ function plot_and_save(exp::Experiment)
 end
 
 function setupBouncingBall(N)
-    fmu_name = "NBouncingBalls_$(N)"
+    fmu_name = "NBouncingBalls_$(N).fmu" # mit .fmu für test
+    # Test Zwecke
+    #fmu_folder = "C:/Users/lilli/Documents/Studium/UniJob/Bouncing Ball/Reference-FMUs-main/TestTimeXMLn/fmus_bench" 
+    #fmu_path = joinpath(fmu_folder, fmu_name)
+    #fmu = loadFMU(fmu_path)
 
     fmu = loadFMU(fmu_name, "LSSAReferenceFMUs", "0.1.0", "3.0")
     fmu.logLevel = 4
