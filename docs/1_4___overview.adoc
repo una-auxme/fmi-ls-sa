@@ -1,1 +1,11 @@
 === Overview
+
+FMI 3.0 already provides partial derivatives via `fmi3GetDirectionalDerivative` and `fmi3GetAdjointDerivative`, which is sufficient for the sensitivity analysis of continuously differentiable systems. For systems with events (discontinuities), however, several of the required sensitivities are not accessible <<Thummerer2025>>. LS-SA closes these gaps by reusing the existing FMI 3.0 functions:
+
+* **Event and error indicators as unknowns:** Partial derivatives of event indicators and error indicators can be requested (<<getting-partial-derivatives>>).
+* **Time and parameters as knowns:** Partial derivatives with respect to the independent variable (usually time) and parameters can be requested during Continuous-Time Mode (<<getting-partial-derivatives>>).
+* **Values before an event:** The new `previous` attribute marks variables that hold the value of a state before an event. This gives access to the sensitivities of the state after an event with respect to the state before the event (<<model-variables>>).
+* **Discrete states:** The new `<DiscreteState>` element exposes the discrete states of the FMU, so they can be read and written, e.g. to initialize the FMU from data (<<model-structure>>).
+* **Error indicators:** The new `<ErrorIndicator>` element exposes differentiable distance measures to modeling errors (assertions), which can be used, e.g., as regularization terms during optimization (<<model-structure>>).
+
+All additions are stored in a separate layered standard manifest file (<<layered-standard-manifest-file>>). The `modelDescription.xml` remains unchanged, so an LS-SA FMU can still be used by importers that do not support this layered standard.

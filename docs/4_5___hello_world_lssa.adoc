@@ -30,11 +30,11 @@ In this case, the layered standard manifest exposes the discrete state and the e
 <fmiLayeredStandardManifest
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://fmi-standard.org/fmi-ls-manifest schema/fmi3LayeredStandardManifest.xsd"
-        xmlns="http://fmi-standard.org/fmi-ls-manifest"
-        
-        fmi-ls-name="com.example.bouncingball-LS-SA"
-        fmi-ls-version="1.1"
-        fmi-ls-description="BouncingBall+ with multiple balls.">
+        xmlns:fmi-ls="http://fmi-standard.org/fmi-ls-manifest"
+
+        fmi-ls:fmi-ls-name="org.fmi-standard.fmi-ls-sa"
+        fmi-ls:fmi-ls-version="0.0.1"
+        fmi-ls:fmi-ls-description="Layered standard for sensitivity analysis support in FMI">
         
         <ModelVariables>
         

@@ -19,7 +19,7 @@
 :logo: FMI
 :favicon: images/favicon.ico
 :revdate: 22.07.2026
-:revnumber: 0.0.0
+:revnumber: 0.0.1
 {empty} +
 {empty}
 

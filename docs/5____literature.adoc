@@ -1,0 +1,7 @@
+[bibliography]
+== Literature
+
+* [[[Thummerer2025, 1]]] Thummerer, T.; Olsson, H.; Song, C.; Gundermann, J.; Blochwitz, T.; Mikelsons, L. (2025): _LS-SA: Developing an FMI layered standard for holistic & efficient sensitivity analysis of FMUs_. Proceedings of the 16th International Modelica & FMI Conference, Lucerne, Switzerland, September 8-10, 2025. https://doi.org/10.3384/ecp218681
+* [[[Baker2019, 2]]] Baker, N.; Alexander, F.; Bremer, T.; Hagberg, A.; Kevrekidis, Y.; Najm, H.; Parashar, M.; Patra, A.; Sethian, J.; Wild, S.; et al. (2019): _Workshop Report on Basic Research Needs for Scientific Machine Learning: Core Technologies for Artificial Intelligence_. Technical report, USDOE Office of Science (SC), Washington, DC, United States.
+* [[[Rackauckas2021, 3]]] Rackauckas, C.; Ma, Y.; Martensen, J.; Warner, C.; Zubov, K.; Supekar, R.; Skinner, D.; Ramadhan, A.; Edelman, A. (2021): _Universal Differential Equations for Scientific Machine Learning_. arXiv:2001.04385. https://arxiv.org/abs/2001.04385
+* [[[PW13, 4]]] Preston-Werner, T. (2013): _Semantic Versioning 2.0.0_. https://semver.org/spec/v2.0.0.html

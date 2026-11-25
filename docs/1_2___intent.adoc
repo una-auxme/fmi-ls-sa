@@ -1,20 +1,22 @@
 === Intent of this Document
 
-// SA erklären:
+// Explain SA:
 
-Sensitivity Analysis (SA) in the context of FMUs involves studying the influence on the quantities computed by the model (e.g. outputs and state derivatives) w.r.t. variations in quantities that are input to the model (like parameters, states and inputs)[1].
+Sensitivity Analysis (SA) in the context of FMUs involves studying the influence on the quantities computed by the model (e.g. outputs and state derivatives) w.r.t. variations in quantities that are input to the model (like parameters, states and inputs)<<Thummerer2025>>.
 
-// noch mehr??
+The current status of FMI3 does not allow to obtain all partial derivatives that are required for proper SA over FMUs. LS-SA features two groups of enhancements:
+
+// Add more??
 * **Avoiding the requirement of finite differences:**
-    ** **Improved Accuracy:** Traditional finite difference methods suffer from a high amount of numerical noise. Direct access to Jacobians and adjoint derivatives eliminates this noise, providing exact analytical sensitivities.
-    ** **Improved Performance:** The computational cost of finite differences increases linearly with the number of parameters, requiring repeated evaluations of the entire FMU. For large-scale problems or machine learning applications, this scales insufficiently and becomes computationally infeasible. The interfaces defined in this standard allow for highly efficient Jacobian-Vector Products (JVPs) and Vector-Jacobian Products (VJPs)[1].
+    ** **Improved Accuracy:** Traditional finite difference methods suffer from a high amount of numerical noise. Direct access to directional and adjoint derivatives eliminates this noise, providing exact analytical sensitivities.
+    ** **Improved Performance:** The computational cost of finite differences increases linearly with the number of parameters (or known variables in general), requiring repeated evaluations of the entire FMU. For large-scale problems or machine learning applications, this scales insufficiently and becomes computationally infeasible. The measures defined in this standard allow for highly efficient Jacobian-Vector Products (JVPs) and Vector-Jacobian Products (VJPs)<<Thummerer2025>>.
 
 * **Introducing Differentiable Assertions (Error Indicators):**
-    ** **Robust Training and Optimization:** Standard binary assertions within simulation models remain unnoticed until a condition is violated, typically resulting in a hard exception[1]. This completely disrupts gradient-based optimization algorithms and neural network training processes[1].
-    ** **Explicit Regularization:** This standard introduces error indicators as a continuous distance measure for modeling errors[1]. Because their sensitivities can be accessed, optimization algorithms can actively prevent models from reaching invalid states by adding these indicators as regularization terms to the objective function[1].
+    ** **Robust Training and Optimization:** Assertion definitions within simulation models remain unnoticed until a condition is violated, typically resulting in a hard exception<<Thummerer2025>>. This completely disrupts gradient-based optimization algorithms and neural network training processes<<Thummerer2025>>.
+    ** **Explicit Regularization:** This standard introduces error indicators as a continuous distance measure for modeling errors<<Thummerer2025>>. Because their sensitivities can be accessed, optimization algorithms can actively prevent models from reaching invalid states by adding these indicators as regularization terms to the objective function<<Thummerer2025>>.
 
-// placeholder erstmal
-// Benchmarks noch formatieren und beschriftungen anpassen
+// Placeholder for now
+// Benchmarks: still need to format them and adjust the labels
 
 [cols="2*", frame=none, grid=none]
 |===

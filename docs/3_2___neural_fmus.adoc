@@ -2,19 +2,19 @@
 [[neural-fmus]]
 === Neural FMUs
 
-Neural FMUs represent the combination of Functional Mock-up Units (FMUs), Artificial Neural Networks (ANNs), and a numerical ODE solver[1]. While neural FMUs are generally not restricted to Model-Exchange (ME) FMUs, the focus within this standard lies on ME, as it is significantly more relevant for proper sensitivity analysis[1].
+Neural FMUs represent the combination of Functional Mock-up Units (FMUs), Artificial Neural Networks (ANNs), and a numerical ODE solver<<Thummerer2025>>. While neural FMUs are generally not restricted to Model-Exchange (ME) FMUs, the focus within this standard lies on ME, as it is significantly more relevant for proper sensitivity analysis<<Thummerer2025>>.
 
-// Hier nur ein screenshot als platzhalter
+// Only a screenshot here as a placeholder
 image::images/Neural_fmu.png[]
 
-Within neural FMUs, no restrictions are made regarding the connections between the FMU and the ANNs[1]. This allows for a variety of combination schemes to extend an ME-FMU. The following intervention points illustrate practical applications for incorporating ANNs[1]:
+Within neural FMUs, no restrictions are made regarding the connections between the FMU and the ANNs<<Thummerer2025>>. This allows for a variety of combination schemes to extend an ME-FMU. The following intervention points illustrate practical applications for incorporating ANNs<<Thummerer2025>>:
 
-* **Parameter Correction:** One of the earliest applications of hybrid modeling is the correction of parameters by an ANN, which remains a meaningful measure[1].
-* **State Derivative Correction:** This is considered the most valuable point of intervention[1]. Modifying the state derivative allows for the incorporation of additional forces (e.g., friction) and can change the entire behavior of the system by overwriting or extending the actual right-hand side of the ME-FMU[1].
-* **Time Manipulation:** Time can be manipulated to induce time shifts, which helps compensate for unsynchronized measurements[1].
-* **System Input Modification:** Changing the system input allows for the correction of faulty signals and opens up the possibility of learning an input trajectory to achieve optimal control[1].
-* **Output and Local Variable Correction:** If only the system outputs or local variables are changed, the correction is learned on top of the simulation[1]. While this generally leads to less generalization within the ANN, it is still useful in applications where generalizability is less critical[1].
-* **Event Indicator Manipulation:** Augmenting event indicators allows the system to learn unmodeled event conditions, effectively introducing new discontinuities[1].
-* **State Correction:** Correcting the system state before passing it to the FMU allows for the correction of modeling errors, such as general shifts in the state-space or equilibrium positions for fluid simulations[1].
+* **Parameter Correction:** One of the earliest applications of hybrid modeling is the correction of parameters by an ANN, which remains a meaningful measure<<Thummerer2025>>.
+* **State Derivative Correction:** This is considered the most valuable point of intervention<<Thummerer2025>>. Modifying the state derivative allows for the incorporation of additional forces (e.g., friction) and can change the entire behavior of the system by overwriting or extending the actual right-hand side of the ME-FMU<<Thummerer2025>>.
+* **Time Manipulation:** Time can be manipulated to induce time shifts, which helps compensate for unsynchronized measurements<<Thummerer2025>>.
+* **System Input Modification:** Changing the system input allows for the correction of faulty signals and opens up the possibility of learning an input trajectory to achieve optimal control<<Thummerer2025>>.
+* **Output and Local Variable Correction:** If only the system outputs or local variables are changed, the correction is learned on top of the simulation<<Thummerer2025>>. While this generally leads to less generalization within the ANN, it is still useful in applications where generalizability is less critical<<Thummerer2025>>.
+* **Event Indicator Manipulation:** Augmenting event indicators allows the system to learn unmodeled event conditions, effectively introducing new discontinuities<<Thummerer2025>>.
+* **State Correction:** Correcting the system state before passing it to the FMU allows for the correction of modeling errors, such as general shifts in the state-space or equilibrium positions for fluid simulations<<Thummerer2025>>.
 
-To successfully optimize or train complex architectures that incorporate any or all of these ANNs, comprehensive sensitivities are required[1]. The optimization process relies entirely on the availability of the Jacobians and the corresponding Jacobian-Vector Product (JVP) and Vector-Jacobian Product (VJP) operations enabled by this layered standard[1].
+To successfully optimize or train complex architectures that incorporate any or all of these ANNs, comprehensive sensitivities are required<<Thummerer2025>>. The optimization process relies entirely on the availability of the Jacobians and the corresponding Jacobian-Vector Product (JVP) and Vector-Jacobian Product (VJP) operations enabled by this layered standard<<Thummerer2025>>.
