@@ -2,7 +2,7 @@
 
 This layered standard requires the use of a layered standard manifest file and it shall be stored inside the FMU at the following path: `/extra/org.fmi-standard.fmi-ls-sa/fmi-ls-manifest.xml`
 
-.Scheme for fmiLayeredStandardManifest
+.Schema of fmiLayeredStandardManifest
 [plantuml, target="fmi-ls-sa-manifest-schema", format="svg"]
 ----
 @startmindmap
@@ -41,11 +41,11 @@ mindmapDiagram {
 @endmindmap
 ----
 
-The fmi-ls-manifest file follows the ModelDescription.xml structure. This is so that the new attribute and elements can connect seamlessly with the ModelDescription. Therefore the fmu can be used even if the layered standard is not available.
+The manifest file mirrors the structure of the `modelDescription.xml`, so that its additional attributes and elements map directly to the variables defined there. Because the `modelDescription.xml` itself is not modified, the FMU can still be used by importers that do not support this layered standard.
 
 The XML attributes of `<fmiLayeredStandardManifest>` are:
 
-.`<fmiLayeredStandardManifest>`` attribute details.
+.`<fmiLayeredStandardManifest>` attribute details
 [[table-schema-fmi-ls-sa-attributes]]
 [cols="1,1,1,2",options="header"]
 |====

@@ -1,13 +1,13 @@
 
 === Hello World LS-SA Example
 
-Below outlines how to map a simple discontinuous model to the manifest file detailed here. We use a classic Bouncing Ball example, as it perfectly demonstrates continuous states, discrete state changes (events), and error tracking.
+This section shows how a simple discontinuous model maps to the manifest file. The bouncing ball example covers continuous states, discrete state changes (events), and error indicators.
 
 ==== Bouncing Ball - Discontinuous System
 
 The system describes a ball dropping and bouncing off the ground. It has continuous variables for height stem:[h] and velocity stem:[v]. During the bounce (event), the velocity changes discontinuously. 
 
-Assume the FMU's `modelDescription.xml` exposes the following variables to track the system. This includes previous states to allow for sensitivity analysis across the event, a discrete state (a bounce counter), and an error indicator:
+Assume the FMU's `modelDescription.xml` exposes the following variables to track the system. This includes previous states to allow for SA across the event, a discrete state (a bounce counter), and an error indicator:
 
 .Variables of the Bouncing Ball FMU
 [cols="1,1,3", options="header"]

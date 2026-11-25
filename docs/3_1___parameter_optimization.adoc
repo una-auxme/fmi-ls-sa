@@ -3,15 +3,15 @@
 [[parameter-optimization]]
 === Parameter Optimization
 
-One of the most common applications of Sensitivity Analysis (SA) in the field is the optimization of ODE parameters within a model, often referred to as model calibration<<Thummerer2025>>. When optimizing ODEs, an objective stem:[l] is defined that is either minimized (e.g., loss in supervised machine learning) or maximized (e.g., reward in reinforcement learning)<<Thummerer2025>>. Typically, this loss is not defined on the right-hand side of the ODE itself, but on the solution of the ODE<<Thummerer2025>>.
+One of the most common applications of SA is the optimization of ODE parameters within a model, often referred to as model calibration. When optimizing ODEs, an objective stem:[l] is defined that is either minimized (e.g., loss in supervised machine learning) or maximized (e.g., reward in reinforcement learning). Typically, this loss is not defined on the right-hand side of the ODE itself, but on the solution of the ODE <<Thummerer2025>>.
 
-The gradient of a loss function defined on the ODE solution stem:[X] can be derived by applying the chain rule<<Thummerer2025>>:
+The gradient of a loss function defined on the ODE solution stem:[X] can be derived by applying the chain rule:
 
 [latexmath]
 ++++
 \frac{\mathrm{d}l(X(p),p)}{\mathrm{d}p} = \frac{\partial l(X(p),p)}{\partial X(p)} \frac{\partial X(p)}{\partial p} + \frac{\partial l(X(p),p)}{\partial p}
 ++++
 
-To compute this gradient in practice, the chain of Jacobians during the numerical integration must be considered. As defined in <<mathematical-notations, Mathematical Notations>>, this involves calculating the sensitivities for continuous integration steps (`ODESim`) as well as the sensitivities during state jumps and event handling (`ODESimEvent`)<<Thummerer2025>>. 
+To compute this gradient in practice, the chain of Jacobians during the numerical integration must be considered. As shown in <<mathematical-notations>>, this involves the sensitivities of the continuous integration steps (`ODESim`) as well as the sensitivities of state jumps and event handling (`ODESimEvent`) <<Thummerer2025>>.
 
-In practice, there are often also calculated parameters stem:[b = g(p)] that are computed at the start of the simulation<<Thummerer2025>>. These calculations may be trivial (e.g., calculating mass based on density and volume) or complicated (e.g., calculating polynomial coefficients based on curve fitting)<<Thummerer2025>>. The set of parameters can be extended to calculated parameters to accumulate sensitivities with respect to stem:[b] and then only compute the Vector-Jacobian Products (VJPs) for stem:[\frac{\partial g}{\partial p}] once<<Thummerer2025>>.
+In practice, there are often also calculated parameters stem:[b = g(p)] that are computed at the start of the simulation. These calculations may be trivial (e.g., calculating mass based on density and volume) or complicated (e.g., calculating polynomial coefficients based on curve fitting). By extending the set of parameters to the calculated parameters, sensitivities can be accumulated with respect to stem:[b], and the VJP with stem:[\frac{\partial g}{\partial p}] only needs to be computed once <<Thummerer2025>>.

@@ -1,8 +1,8 @@
 === Model Structure
 
-The `<ModelStructure>` defined here extends the one from the core FMI standard. The element is extended with two additional elements, `<DiscreteState>` and `<ErrorIndicator>`, described below.
+The `<ModelStructure>` element of the manifest file extends the `<ModelStructure>` of FMI 3.0 by two elements, `<DiscreteState>` and `<ErrorIndicator>`, described below.
 
-.Additional ModelStructure elements.
+.Additional ModelStructure elements
 [[table-additional-modelstructure-elements]]
 [cols="1,3", options="header"]
 |====
@@ -18,7 +18,7 @@ The `<ModelStructure>` defined here extends the one from the core FMI standard. 
 
 Each `<DiscreteState>` and `<ErrorIndicator>` element has exactly one required attribute defining the value reference.
 
-.Attributes for DiscreteState and ErrorIndicator elements.
+.Attributes for DiscreteState and ErrorIndicator elements
 [[table-ds-ei-attributes]]
 [cols="1,3", options="header"]
 |====

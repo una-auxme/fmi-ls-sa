@@ -2,8 +2,8 @@
 
 This document specifies the FMI Layered Standard for Sensitivity Analysis (LS-SA). It is structured as follows:
 
-* <<common-concepts>> introduces the mathematical notation and derives which sensitivities are required for a correct sensitivity analysis of continuous and discontinuous systems.
+* <<common-concepts>> introduces the mathematical notation and derives which sensitivities are required for a correct SA of continuous and discontinuous systems.
 * <<use-cases>> motivates the layered standard with two example applications: parameter optimization and neural FMUs.
 * <<layered-standard-manifest-file>> specifies the layered standard itself: the layered standard manifest file, the extensions of `<ModelVariables>` and `<ModelStructure>`, and the extended use of the partial derivative functions. It closes with a complete example.
 
-This document builds on the https://fmi-standard.org/docs/3.0.2/[FMI 3.0 standard] and uses its terminology. Readers should be familiar with Model Exchange FMUs and the functions `fmi3GetDirectionalDerivative` and `fmi3GetAdjointDerivative`. The background of this layered standard and the derivation of its requirements are described in detail in <<Thummerer2025>>.
+This document builds on the https://fmi-standard.org/docs/3.0.2/[FMI 3.0 standard] and uses its terminology. Readers should be familiar with Model Exchange (ME) FMUs and the functions `fmi3GetDirectionalDerivative` and `fmi3GetAdjointDerivative`. The background of this layered standard and the derivation of its requirements are described in detail in <<Thummerer2025>>.

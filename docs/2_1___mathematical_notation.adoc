@@ -1,43 +1,43 @@
 :stem: latexmath
 
 [[mathematical-notations]]
-=== Mathematical Notations
+=== Mathematical Notation
 
 ==== Ordinary Differential Equations (ODEs)
 
-ME-FMUs without events can be interpreted straight-forward as ODEs<<Thummerer2025>>. ODEs in this specification are denoted with:
+ME-FMUs without events can be interpreted directly as ODEs. In this document, ODEs are denoted as
 
 [latexmath]
 ++++
 \dot{x}=f(x,p,t)
 ++++
 
-where the function stem:[f] is referred to as the _right-hand side_, stem:[x] the system state, stem:[\dot{x}] the system state derivative, stem:[p] parameters and stem:[t] the time<<Thummerer2025>>. 
+where the function stem:[f] is referred to as the _right-hand side_, stem:[x] the system state, stem:[\dot{x}] the system state derivative, stem:[p] the parameters, and stem:[t] the time <<Thummerer2025>>.
 
-To solve an ODE, numerical integration schemes are incorporated in an abstract definition for arbitrary ODE solvers<<Thummerer2025>>:
+To solve an ODE, numerical integration schemes are abstracted as a generic ODE solver:
 
 [latexmath]
 ++++
 x(t) = ODESolve(f,x_0,p,t_0,t)
 ++++
 
-where stem:[x_0] and stem:[t_0] are the initial state and time to solve the ODE<<Thummerer2025>>.
+where stem:[x_0] and stem:[t_0] are the initial state and the initial time <<Thummerer2025>>.
 
-ODEs including events:
+For ODEs with events, the termination time of the solver is not known beforehand, so the solver additionally returns the event time:
 
 [latexmath]
 ++++
 t^*,x(t^*)=ODESolveEvent(f,c,x_0,p,t_0,t)
 ++++
 
-Here, stem:[t^*] is the event time, and the event function stem:[c] is defined to be zero at any event time<<Thummerer2025>>:
+Here, stem:[t^*] is the event time, and the event function stem:[c] is defined to be zero at any event time:
 
 [latexmath]
 ++++
 c(x(t^*),p,t^*) = 0
 ++++
 
-The event affect function stem:[a] computes a new state for after the event stem:[x(t^+)] based on the quantities at time stem:[t^-] before the event, and is defined as<<Thummerer2025>>:
+The event affect function stem:[a] computes the state after the event stem:[x(t^+)] from the quantities before the event at stem:[t^-] <<Thummerer2025>>:
 
 [latexmath]
 ++++
@@ -46,28 +46,26 @@ x(t^+)=a(x(t^-),p,t^-)
 
 ==== Sensitivities for Continuous Simulation (ODESim)
 
-The consecutive evaluation of `ODESolve` leads to the determination of the solution stem:[X]<<Thummerer2025>>. On a derivative level, this results in a chain of Jacobians containing<<Thummerer2025>>:
+The consecutive evaluation of `ODESolve` yields the solution stem:[X]. For the derivatives, this results in a chain of Jacobians of the form
 
 [latexmath]
 ++++
 \frac{\partial x_{n+1}}{\partial x_n} = \frac{\partial ODESolve(f,x_n,p,t_n, t_{n+1})}{\partial x_n}
 ++++
 
-Most ODE solvers determine stem:[x_{n+1}] by one or more evaluations of stem:[f], which results in differentiation of stem:[f] with respect to state and parameters (stem:[\frac{\partial f}{\partial x_n}] and stem:[\frac{\partial f}{\partial p}])<<Thummerer2025>>. If the right-hand side depends on time, the time gradient stem:[\frac{\partial f}{\partial t}] is further required<<Thummerer2025>>.
+Most ODE solvers determine stem:[x_{n+1}] by one or more evaluations of stem:[f], which requires the derivatives of stem:[f] with respect to state and parameters (stem:[\frac{\partial f}{\partial x_n}] and stem:[\frac{\partial f}{\partial p}]). If the right-hand side depends on time, the time gradient stem:[\frac{\partial f}{\partial t}] is additionally required <<Thummerer2025>>.
 
 ==== Sensitivities for Discontinuous Simulation (ODESimEvent)
 
-`ODESimEvent` determines the event time stem:[t^*] besides the system state<<Thummerer2025>>. Therefore, differentiation over `ODESolveEvent` results in the determination of the Jacobian stem:[\frac{\partial x^*}{\partial x_n}] and the additional time gradient stem:[\frac{\partial t^*}{\partial x_n}]<<Thummerer2025>>. 
+Besides the system state, `ODESimEvent` also determines the event time stem:[t^*]. Differentiating `ODESolveEvent` therefore requires the Jacobian stem:[\frac{\partial x^*}{\partial x_n}] and the additional time gradient stem:[\frac{\partial t^*}{\partial x_n}].
 
-The event time stem:[t^*] depends on the zero crossing of the event condition stem:[c], which involves differentiation of the event condition with respect to its arguments (stem:[\frac{\partial c}{\partial x_n}] and stem:[\frac{\partial c}{\partial t}])<<Thummerer2025>>. 
+The event time stem:[t^*] depends on the zero crossing of the event condition stem:[c], which requires the derivatives of the event condition with respect to its arguments (stem:[\frac{\partial c}{\partial x_n}] and stem:[\frac{\partial c}{\partial t}]).
 
-Finally, the derivative of the new state after the event is needed by differentiation of the affect function stem:[a], in particular the Jacobian of the state after the event with respect to the state before the event: stem:[\frac{\partial x^+}{\partial x^-}]<<Thummerer2025>>.
+Finally, differentiating the affect function stem:[a] yields the Jacobian of the state after the event with respect to the state before the event, stem:[\frac{\partial x^+}{\partial x^-}] <<Thummerer2025>>.
 
 ==== Required Jacobian Products
 
-For practical implementation of Sensitivity Analysis over FMUs, it is required to allow for Jacobian-Vector Product (JVP) and Vector-Jacobian Product (VJP) operations involving the Jacobians stem:[\frac{\partial \gamma}{\partial v}]<<Thummerer2025>>. 
+A practical SA of FMUs requires JVPs and VJPs with the Jacobians stem:[\frac{\partial \gamma}{\partial v}]. For a complete SA including discontinuous systems, the required knowns and unknowns are <<Thummerer2025>>:
 
-For a complete sensitivity analysis including discontinuous systems, the required sensitivities encompass<<Thummerer2025>>:
-
-* Variables stem:[v \in \{t, x_c^-, x_d^-, u, p\}]<<Thummerer2025>>
-* Functions stem:[\gamma \in \{\dot{x}_c, x_c^+, x_d^+, z, y, w\}]<<Thummerer2025>>
+* Knowns stem:[v \in \{t, x_c^-, x_d^-, u, p\}]
+* Unknowns stem:[\gamma \in \{\dot{x}_c, x_c^+, x_d^+, z, y, w\}]
