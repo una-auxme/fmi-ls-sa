@@ -1,17 +1,115 @@
 name: Run Julia Benchmarks
 
+# Runs the FMU tests and the full benchmark suite on a GitHub-hosted Linux runner (x86_64-linux binaries of the FMUs,
+# GCC build). The results (CSVs, plots, LaTeX table) are uploaded as a workflow artifact and NOT committed:
+# GitHub-hosted runners are shared virtual machines whose CPU model can change between runs, so their timings are good
+# for checking that everything works and for rough comparisons between runs on the same CPU model (recorded in every
+# CSV header), not for publication. The reference results in benchmarks/results/ come from a run on a controlled
+# machine and are committed by hand (see benchmarks/README.md); plots are not committed (benchmarks/replot.jl).
+
 on:
   push:
     branches:
       - benchmarks
-  workflow_dispatch: 
+  workflow_dispatch:
+
+# a newer push supersedes a running benchmark of the same branch
+concurrency:
+  group: benchmarks-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
-  contents: write 
+  contents: read
+
+env:
+  # The benchmarks use the LS-SA reference FMUs v0.2.0, which are not in a registered FMIZoo.jl release yet:
+  # benchmarks/Manifest.toml develops FMIZoo.jl from ../../FMIZoo.jl (next to this repository).
+  FMIZOO_REPO: https://github.com/JuliaFMI/FMIZoo.jl.git
+  FMIZOO_REF: lssa-fmu-v0.2
+  # Plots.jl (GR) without a display
+  GKSwstype: "100"
 
 jobs:
+  # one job per test model, in parallel: independent balls (0) and coupled balls (K = 1, K = 8, dense)
   benchmark:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        coupling: ['0', '1', '8', 'dense']
+    env:
+      BENCH_COUPLING: ${{ matrix.coupling }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Checkout FMIZoo.jl (LS-SA reference FMUs)
+        run: git clone --depth 1 --branch "$FMIZOO_REF" "$FMIZOO_REPO" ../FMIZoo.jl
+
+      - name: Setup Julia
+        uses: julia-actions/setup-julia@v2
+        with:
+          version: '1.12'   # the version benchmarks/Manifest.toml was resolved with
+
+      - name: Cache Julia packages
+        uses: julia-actions/cache@v2
+
+      - name: Install Dependencies
+        run: julia --project=benchmarks -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
+
+      # all outputs of this run go to $BENCH_OUT_DIR (results/, img/), never into the checked-out repository
+      - name: Prepare Output Directory and Runner Summary
+        run: |
+          echo "BENCH_OUT_DIR=$RUNNER_TEMP/bench-out" >> "$GITHUB_ENV"
+          {
+            echo "### Runner (test model: BENCH_COUPLING = $BENCH_COUPLING)"
+            echo '```'
+            lscpu | grep -E "^Model name|^CPU\(s\)|^Thread"
+            julia --version
+            echo '```'
+            echo "Timings of GitHub-hosted runners are not comparable to the reference results in the repository."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Test the FMU (analytic derivatives vs. finite differences)
+        run: julia --project=benchmarks benchmarks/test_fmu.jl
+
+      # every benchmark runs pinned to one CPU core (less scheduling noise on the shared virtual machine)
+      - name: "Benchmark 4.1: Event Indicators"
+        run: taskset -c 1 julia --project=benchmarks benchmarks/EventCondition_Bench.jl
+
+      - name: "Benchmark 4.2: Event Map"
+        run: taskset -c 1 julia --project=benchmarks benchmarks/previousState_Bench.jl
+
+      - name: "Benchmark 4.3: Time Gradient"
+        run: taskset -c 1 julia --project=benchmarks benchmarks/TimeGradients_Bench.jl
+
+      - name: "Benchmark 4.4: Next Event Time"
+        run: taskset -c 1 julia --project=benchmarks benchmarks/EventTime_Bench.jl
+
+      - name: "Benchmark 4.5: Parameters"
+        run: taskset -c 1 julia --project=benchmarks benchmarks/ParameterSensitivity_Bench.jl
+
+      - name: "Benchmark 4.6: Discrete State"
+        run: taskset -c 1 julia --project=benchmarks benchmarks/GetSetDiscreteState_Bench.jl
+
+      - name: LaTeX Results Table
+        run: julia --project=benchmarks benchmarks/latex_table.jl
+
+      - name: Upload Results (artifact)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results-${{ github.sha }}-coupling-${{ matrix.coupling }}
+          path: ${{ env.BENCH_OUT_DIR }}
+          if-no-files-found: warn
+          retention-days: 90
+
+  # summary of all speedups over all test models, from the results of the jobs above
+  summary:
+    needs: benchmark
+    if: always()
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -19,22 +117,27 @@ jobs:
       - name: Setup Julia
         uses: julia-actions/setup-julia@v2
         with:
-          version: '1'
+          version: '1.12'
 
-      - name: Install Dependencies
-        run: julia --project=benchmarks -e 'using Pkg; Pkg.instantiate()'
-
-      - name: Run Benchmarks
-        run: |
-              julia --project=benchmarks benchmarks/EventCondition_Bench.jl
-              julia --project=benchmarks benchmarks/EventTime_Bench.jl
-              julia --project=benchmarks benchmarks/GetSetDiscreteState_Bench.jl
-              julia --project=benchmarks benchmarks/ParameterSensitivity_Bench.jl
-              julia --project=benchmarks benchmarks/previousState_Bench.jl
-              julia --project=benchmarks benchmarks/TimeGradients_Bench.jl
-
-      - name: Commit and Push Images
-        uses: stefanzweifel/git-auto-commit-action@v5
+      - name: Download Results of all Test Models
+        uses: actions/download-artifact@v4
         with:
-          commit_message: "chore: Update benchmark plots [skip ci]"
-          file_pattern: "**/*.png"
+          pattern: benchmark-results-${{ github.sha }}-coupling-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/bench-out
+
+      # summary_table.jl only needs the Julia standard library (no package installation)
+      - name: Summary Table
+        env:
+          BENCH_OUT_DIR: ${{ runner.temp }}/bench-out
+        run: |
+          julia benchmarks/summary_table.jl 1000 "$BENCH_OUT_DIR/results/summary_N1000.md"
+          julia benchmarks/summary_table.jl 1000 "$BENCH_OUT_DIR/results/summary_N1000.tex"
+          cat "$BENCH_OUT_DIR/results/summary_N1000.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Summary (artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-summary-${{ github.sha }}
+          path: ${{ runner.temp }}/bench-out/results/summary_N1000.*
+          retention-days: 90
