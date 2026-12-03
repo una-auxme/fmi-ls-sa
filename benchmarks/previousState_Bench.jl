@@ -1,209 +1,190 @@
+# =================================================================================================================
+# 2) Discontinuous state change (paper Sec. 4.2)
+#
+# Sensitivity: J = dx+/dx-, the Jacobian of the event map x+ = a(x-): states after the event w.r.t. the states
+# right before the event (with LS-SA: w.r.t. the `previous` variables pre(x)).
+#
+# Situation: the simulation starts from a random initial state x0 (all balls in the air), integrates with explicit
+# Euler and detects the first state event (a ball hits the ground). The FMU is in Continuous-Time Mode at x-, the
+# event is about to be handled. This simulation is done by every method in the same way and is not timed; the
+# nominal event handling (Event Mode, event iteration) is not timed either (the simulation does it anyway).
+#
+# Best option per FMU capability level:
+#   get/set FMU state (with or without derivatives): snapshot x- with fmi3GetFMUState; per perturbation restore it
+#       (fmi3SetFMUState), perturb x-, handle the event (fmi3EnterEventMode + fmi3UpdateDiscreteStates) and read x+;
+#       finally restore the snapshot so that the simulation can handle the nominal event. The workaround of the paper.
+#   no get/set FMU state (with or without derivatives): handling a (perturbed) event changes discrete states
+#       (bounce counters, pre values) that the importer cannot set back. A generic importer has to *replay* the
+#       simulation: fmi3Reset, re-initialization with x0, simulate to x- again, then perturb and handle the event.
+#       The first perturbation can use the current FMU (it is still at x-), every further one and the final
+#       restore of the nominal situation need a replay. Plain FMI 3.0 derivatives and declared dependencies do not
+#       help: x- is not addressable after the event (no `previous` variables), and FMI 3.0 cannot express a
+#       dependency of x+ on x-.
+#   LS-SA: after the nominal event handling, one directional / adjoint derivative call of x w.r.t. pre(x).
+#
+# Products:
+#   scalar  dv1+/dpre(v1)       1 perturbed event handling
+#   JVP     (dx+/dpre(x)) v     1 perturbed event handling (perturbation along v)
+#   VJP     w' (dx+/dpre(x))    2N perturbed event handlings (full Jacobian)
+# =================================================================================================================
+
 include("common.jl")
 
-exps = Dict{Symbol,Experiment}()
-exps[:scalar] = Experiment("2_benchmark_previous_state_scalar")
-exps[:JVP] = Experiment("2_benchmark_previous_state_JVP")
-exps[:VJP] = Experiment("2_benchmark_previous_state_VJP")
+const NAME = "2_benchmark_previous_state"
+exps = Dict(
+    :scalar => Experiment("$(NAME)_scalar", "Event map: single entry dv1+/dpre(v1)"),
+    :JVP => Experiment("$(NAME)_JVP", "Event map: JVP (dx+/dpre(x)) v"),
+    :VJP => Experiment("$(NAME)_VJP", "Event map: VJP w' (dx+/dpre(x))"),
+)
 
-for N in ball_counts
-
-    # prepare
-    fmu, inst = setupBouncingBall(N)
-    setupContinuousTimeMode(inst)
-    x0 = collect(i for i in 1.0:1.0:(N*2))
-
-    # value references
-    unk_vr = UInt32[START_VR + (i - 1) * VARS_PER_BALL + OFF_PRE_V for i in 1:N]
-    unk_vr_scalar = unk_vr[N:N]
-    x_vr = fmu.modelDescription.stateValueReferences
-    kn_vr_scalar = UInt32[START_VR + (N - 1) * VARS_PER_BALL + OFF_H]
-
-    nx = Csize_t(2 * N)
-    nz = Csize_t(N)
-    n_unk = Csize_t(N)
-    n_scalar = Csize_t(1)
-
-    # CASE A: Scalar Performance
-
-    ### LS-SA (Scalar) ###
-
-    # buffers
-    seed_scalar = ones(n_scalar)
-    sens_scalar = zeros(n_scalar)
-
-    f_lssa_scalar = function (x)
-        FMICore.fmi3SetContinuousStates(inst, x, nx)
-        FMICore.fmi3GetDirectionalDerivative!(
-            inst, unk_vr_scalar, n_scalar, kn_vr_scalar, n_scalar, seed_scalar, n_scalar, sens_scalar, n_scalar
-        )
-
-        return sens_scalar[1]
+# random initial states: all balls in the air; every ball hits the ground within ~0.65 s, the first time event of
+# the FMU is at t >= 1 s, so the first event is always a state event
+function gen_initial!(rng, x0)
+    for i in 1:length(x0)÷2
+        x0[2i-1] = 0.2 + 1.3 * rand(rng)
+        x0[2i] = -3.0 + 3.5 * rand(rng)
     end
-    f_lssa_scalar(x0)
-
-    ### Workaround (Scalar) ###
-
-    # buffers
-    x_buf = zeros(nx)
-    pre_v_back_scalar = zeros(Float64, n_scalar)
-    pre_v_for_scalar = zeros(Float64, n_scalar)
-    roots_found = zeros(Int32, nz)
-    state_ref = Ref{FMICore.fmi3FMUState}(C_NULL)
-
-    f_wa_scalar = function (x)
-        FMICore.fmi3GetFMUState!(inst, state_ref)
-        val_fd = 0.0
-
-        for i in 1:nx
-            # step back
-            x_buf[:] = x
-            x_buf[i] -= FD_STEP
-            FMICore.fmi3SetFMUState(inst, state_ref[])
-            FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
-            FMICore.fmi3EnterEventMode(inst, FMICore.fmi3False, FMICore.fmi3False, roots_found, nz, FMICore.fmi3False; soft=true)
-            setupContinuousTimeMode(inst)
-            FMICore.fmi3GetFloat64!(inst, unk_vr_scalar, n_scalar, pre_v_back_scalar, n_scalar)
-
-            # step fore
-            x_buf[:] = x
-            x_buf[i] += FD_STEP
-            FMICore.fmi3SetFMUState(inst, state_ref[])
-            FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
-            FMICore.fmi3EnterEventMode(inst, FMICore.fmi3False, FMICore.fmi3False, roots_found, nz, FMICore.fmi3False; soft=true)
-            setupContinuousTimeMode(inst)
-            FMICore.fmi3GetFloat64!(inst, unk_vr_scalar, n_scalar, pre_v_for_scalar, n_scalar)
-
-            # compute derivative
-            val_fd = (pre_v_for_scalar[1] - pre_v_back_scalar[1]) / (FD_STEP * 2)
-        end
-
-        FMICore.fmi3FreeFMUState(inst, state_ref)
-        state_ref[] = C_NULL
-
-        return val_fd
-    end
-    f_wa_scalar(x0)
-
-    run_benchmark(exps[:scalar], f_lssa_scalar, f_wa_scalar, N)
-
-    # CASE B: JVP Performance
-
-    ### LS-SA (JVP) ###
-
-    # buffers
-    JVP_seed = ones(nx)
-    JVP = zeros(n_unk)
-
-    f_lssa_JVP = function (x)
-        FMICore.fmi3SetContinuousStates(inst, x, nx)
-        FMICore.fmi3GetDirectionalDerivative!(
-            inst, unk_vr, n_unk, x_vr, nx, JVP_seed, nx, JVP, n_unk
-        )
-
-        return JVP
-    end
-    f_lssa_JVP(x0)
-
-    ### Workaround (JVP) ###
-
-    # buffers
-    J_buf = zeros(n_unk, nx)
-    pre_v_back = zeros(Float64, n_unk)
-    pre_v_for = zeros(Float64, n_unk)
-
-    f_wa_JVP = function (x)
-        FMICore.fmi3GetFMUState!(inst, state_ref)
-
-        for i in 1:nx
-            # step back
-            x_buf[:] = x
-            x_buf[i] -= FD_STEP
-            FMICore.fmi3SetFMUState(inst, state_ref[])
-            FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
-            FMICore.fmi3EnterEventMode(inst, FMICore.fmi3False, FMICore.fmi3False, roots_found, nz, FMICore.fmi3False; soft=true)
-            setupContinuousTimeMode(inst)
-            FMICore.fmi3GetFloat64!(inst, unk_vr, n_unk, pre_v_back, n_unk)
-
-            # step fore
-            x_buf[:] = x
-            x_buf[i] += FD_STEP
-            FMICore.fmi3SetFMUState(inst, state_ref[])
-            FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
-            FMICore.fmi3EnterEventMode(inst, FMICore.fmi3False, FMICore.fmi3False, roots_found, nz, FMICore.fmi3False; soft=true)
-            setupContinuousTimeMode(inst)
-            FMICore.fmi3GetFloat64!(inst, unk_vr, n_unk, pre_v_for, n_unk)
-
-            # compute derivative
-            J_buf[:, i] = (pre_v_for .- pre_v_back) ./ (FD_STEP * 2)
-        end
-
-        FMICore.fmi3FreeFMUState(inst, state_ref)
-        state_ref[] = C_NULL
-
-        return J_buf * JVP_seed
-    end
-    f_wa_JVP(x0)
-
-    run_benchmark(exps[:JVP], f_lssa_JVP, f_wa_JVP, N)
-
-    # CASE C: VJP Performance
-    
-    ### LS-SA (VJP) ###
-
-    # buffers
-    VJP_seed = ones(n_unk)
-    VJP = zeros(nx)
-
-    f_lssa_VJP = function (x)
-        FMICore.fmi3SetContinuousStates(inst, x, nx)
-        FMICore.fmi3GetAdjointDerivative!(
-            inst, unk_vr, n_unk, x_vr, nx, VJP_seed, n_unk, VJP, nx
-        )
-
-        return VJP
-    end
-    f_lssa_VJP(x0)
-
-    ### Workaround (VJP) ###
-
-    f_wa_VJP = function (x)
-        FMICore.fmi3GetFMUState!(inst, state_ref)
-
-        for i in 1:nx
-            # step back
-            x_buf[:] = x
-            x_buf[i] -= FD_STEP
-            FMICore.fmi3SetFMUState(inst, state_ref[])
-            FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
-            FMICore.fmi3EnterEventMode(inst, FMICore.fmi3False, FMICore.fmi3False, roots_found, nz, FMICore.fmi3False; soft=true)
-            setupContinuousTimeMode(inst)
-            FMICore.fmi3GetFloat64!(inst, unk_vr, n_unk, pre_v_back, n_unk)
-
-            # step fore
-            x_buf[:] = x
-            x_buf[i] += FD_STEP
-            FMICore.fmi3SetFMUState(inst, state_ref[])
-            FMICore.fmi3SetContinuousStates(inst, x_buf, nx)
-            FMICore.fmi3EnterEventMode(inst, FMICore.fmi3False, FMICore.fmi3False, roots_found, nz, FMICore.fmi3False; soft=true)
-            setupContinuousTimeMode(inst)
-            FMICore.fmi3GetFloat64!(inst, unk_vr, n_unk, pre_v_for, n_unk)
-
-            # compute derivate
-            J_buf[:, i] = (pre_v_for .- pre_v_back) ./ (FD_STEP * 2)
-        end
-
-        FMICore.fmi3FreeFMUState(inst, state_ref)
-        state_ref[] = C_NULL
-
-        return J_buf' * VJP_seed
-    end
-    f_wa_VJP(x0)
-
-    run_benchmark(exps[:VJP], f_lssa_VJP, f_wa_VJP, N)
-
-    cleanup(fmu, inst)
+    return x0
 end
 
-for exp in values(exps)
-    plot_and_save(exp)
+function bench(N)
+    bb = BouncingBalls(N)
+    n = 2N
+
+    x0 = zeros(n)       # initial state of the simulation (random per sample)
+    xm = zeros(n)       # x- (state right before the event)
+    xr = zeros(n)       # x- reached by a replay (must equal xm)
+    xp = zeros(n)       # perturbed x-
+    f0 = zeros(n)       # nominal x+
+    fp = zeros(n)       # perturbed x+
+    dx = zeros(n)
+    z = zeros(N)
+    J = zeros(n, n)
+    v = randn(Xoshiro(1), n)
+    w = randn(Xoshiro(2), n)
+    out = zeros(n)
+    v1 = bb.x_vr[2:2]       # v1 (after the event)
+    prev1 = bb.pre_vr[2:2]  # pre(v1)
+    seed1 = [1.0]
+    out1 = zeros(1)
+    S = Ref{FMICore.fmi3FMUState}(C_NULL)   # snapshot of the get/set-state workaround (reused, see snapshot!)
+    Sp = Ref{FMICore.fmi3FMUState}(C_NULL)  # untimed helper snapshot to obtain the nominal x+
+    gen!(rng) = gen_initial!(rng, x0)
+
+    # untimed: the simulation from x0 to the first state event (FMU in Continuous-Time Mode at x-)
+    function simulate!()
+        reinitialize!(bb, x0, NO_VR, NO_VAL)
+        simulate_to_event!(bb, xm, dx, z) == :state || error("scenario: expected a state event first")
+        return nothing
+    end
+
+    # LS-SA: the simulation has handled the event, the FMU is in Event Mode with x = x+ and pre(x) = x-
+    prep_lssa() = (simulate!(); to_event!(bb); update!(bb); nothing)
+
+    # workarounds: FMU at x- (event detected, not handled); the nominal x+ is known to the simulation (obtained here
+    # untimed through a helper snapshot - bookkeeping only, the workarounds themselves are charged for their own
+    # snapshots / replays)
+    function prep_fd()
+        simulate!()
+        snapshot!(bb, Sp)
+        to_event!(bb)
+        update!(bb)
+        getx!(bb, f0)
+        restore!(bb, Sp)
+        return nothing
+    end
+
+    # handle the event at the perturbed x- = xp and read x+ (the FMU must be at x- in Continuous-Time Mode)
+    handle_perturbed!() = (setx!(bb, xp); to_event!(bb); update!(bb); getx!(bb, fp); nothing)
+
+    # get/set state: back to x- via the snapshot
+    sample_snapshot!() = (restore!(bb, S); handle_perturbed!())
+
+    # no get/set state: back to x- via a replay of the simulation (deterministic: must reach exactly xm)
+    function replay!()
+        reinitialize!(bb, x0, NO_VR, NO_VAL)
+        simulate_to_event!(bb, xr, dx, z)
+        xr == xm || error("replay did not reproduce x-")
+        return nothing
+    end
+
+    # full Jacobian dx+/dx- (columns by forward differences)
+    function jacobian_snapshot!()
+        snapshot!(bb, S)
+        for j in 1:n
+            copyto!(xp, xm); h = fdstep(xm[j]); xp[j] += h
+            sample_snapshot!()
+            @views @. J[:, j] = (fp - f0) / h
+        end
+        restore!(bb, S)       # the simulation continues with the nominal event
+        return J
+    end
+    function jacobian_replay!()
+        for j in 1:n
+            j > 1 && replay!()  # the first perturbation uses the FMU that is still at x-
+            copyto!(xp, xm); h = fdstep(xm[j]); xp[j] += h
+            handle_perturbed!()
+            @views @. J[:, j] = (fp - f0) / h
+        end
+        replay!()             # the simulation continues with the nominal event
+        return J
+    end
+
+    # ---- scalar dv1+/dpre(v1) -----------------------------------------------------------------------------------
+    measure!(exps[:scalar], N, [
+            Method(:lssa, [:lssa], "derivative call", prep_lssa,
+                () -> (jvp!(bb, out1, v1, prev1, seed1); out1[1])),
+            Method(:snapshot, [:state, :both], "snapshot + finite differences", prep_fd, () -> begin
+                snapshot!(bb, S)
+                copyto!(xp, xm); h = fdstep(xm[2]); xp[2] += h
+                sample_snapshot!()
+                restore!(bb, S)
+                (fp[2] - f0[2]) / h
+            end),
+            Method(:resim, [:none, :dep, :deriv], "re-simulation + finite differences", prep_fd, () -> begin
+                copyto!(xp, xm); h = fdstep(xm[2]); xp[2] += h
+                handle_perturbed!()
+                replay!()
+                (fp[2] - f0[2]) / h
+            end),
+        ], gen!)
+
+    # ---- JVP (dx+/dpre(x)) v -----------------------------------------------------------------------------------
+    measure!(exps[:JVP], N, [
+            Method(:lssa, [:lssa], "derivative call", prep_lssa,
+                () -> (jvp!(bb, out, bb.x_vr, bb.pre_vr, v); out)),
+            Method(:snapshot, [:state, :both], "snapshot + finite differences", prep_fd, () -> begin
+                snapshot!(bb, S)
+                h = fdstep_dir(xm, v)
+                @. xp = xm + h * v
+                sample_snapshot!()
+                restore!(bb, S)
+                @. out = (fp - f0) / h
+            end),
+            Method(:resim, [:none, :dep, :deriv], "re-simulation + finite differences", prep_fd, () -> begin
+                h = fdstep_dir(xm, v)
+                @. xp = xm + h * v
+                handle_perturbed!()
+                replay!()
+                @. out = (fp - f0) / h
+            end),
+        ], gen!)
+
+    # ---- VJP w' (dx+/dpre(x)) ---------------------------------------------------------------------------------
+    measure!(exps[:VJP], N, [
+            Method(:lssa, [:lssa], "derivative call", prep_lssa,
+                () -> (vjp!(bb, out, bb.x_vr, bb.pre_vr, w); out)),
+            Method(:snapshot, [:state, :both], "snapshot + finite differences", prep_fd,
+                () -> mul!(out, transpose(jacobian_snapshot!()), w)),
+            Method(:resim, [:none, :dep, :deriv], "re-simulation + finite differences", prep_fd,
+                () -> mul!(out, transpose(jacobian_replay!()), w)),
+        ], gen!)
+
+    ensure_ct!(bb)
+    free!(bb, S)
+    free!(bb, Sp)
+    close(bb)
 end
+
+foreach(bench, BALL_COUNTS)
+finish(exps)
