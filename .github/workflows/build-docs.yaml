@@ -1,0 +1,71 @@
+name: Build Layered Standard SA
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+      - doc 
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ls-sa:
+    name: Build Layered Standard SA
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Java 21 (for PlantUML)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+
+      - name: Install Asciidoctor and Diagram plugin
+        run: gem install asciidoctor asciidoctor-diagram
+
+      - name: Create build directory
+        run: mkdir -p build
+
+      - name: Build HTML documentation
+        working-directory: ./docs
+        run: >
+          asciidoctor
+          -r asciidoctor-diagram
+          --destination-dir=../build
+          --attribute=revdate=$(date +%F)
+          index.adoc
+
+      - name: Copy static resources
+        run: |
+          cp -r docs/images build/images
+          cp -r docs/theme build/theme
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LS-SA
+          path: build/*
+          if-no-files-found: error
+
+      - name: Deploy to gh-pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: build
+          publish_branch: gh-pages

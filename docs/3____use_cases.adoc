@@ -9,7 +9,7 @@ The following sections describe two examples:
 * **<<neural-fmus, Neural FMUs>>**
 
 // further use cases include: optimal control, lineri...
-Further use cases include: ...
+Further use cases include: gradient-based optimization, (scientific) machine learning, optimal control, and more. 
 
 include::3_1___parameter_optimization.adoc[]
 include::3_2___neural_fmus.adoc[]

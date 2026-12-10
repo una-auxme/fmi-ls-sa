@@ -1,0 +1,12 @@
+# Asciidoctor local build outputs
+docs/index.html
+docs/*.pdf
+build/
+
+# Asciidoctor Diagram cache & auto-generated PlantUML images
+.asciidoctor/
+docs/fmi-ls-sa-manifest-schema.svg
+
+# Editor / IDE
+.vscode/
+.idea/
