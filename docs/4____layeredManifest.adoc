@@ -1,0 +1,81 @@
+== Layered Standard Manifest File
+
+This layered standard requires the use of a layered standard manifest file and it shall be stored inside the FMU at the following path: `/extra/org.fmi-standard.fmi-ls-sa/fmi-ls-manifest.xml`
+
+.Schema of fmiLayeredStandardManifest
+[plantuml, target="fmi-ls-sa-manifest-schema", format="svg"]
+----
+@startmindmap
+<style>
+mindmapDiagram {
+  node {
+    BackgroundColor white
+    BorderColor black
+    RoundCorner 0
+    Margin 5
+  }
+  .optional {
+    BorderStyle dashed
+  }
+  .group {
+    RoundCorner 15
+  }
+}
+</style>
+
++ fmiLayeredStandardManifest
+++ Attributes <<group>>
++++ fmi-ls-name : string
++++ fmi-ls-version : string
++++ fmi-ls-description : string <<optional>>
+++ ... <<group>>
++++ ModelVariables
+++++ <DataType>\n(e.g., Float64, Int32, Boolean, String)
++++++ valueReference : int
++++++ previous : int <<optional>>
++++ ModelStructure
+++++ DiscreteState
++++++ valueReference : int
+++++ ErrorIndicator
++++++ valueReference : int
+@endmindmap
+----
+
+The manifest file mirrors the structure of the `modelDescription.xml`, so that its additional attributes and elements map directly to the variables defined there. Because the `modelDescription.xml` itself is not modified, the FMU can still be used by importers that do not support this layered standard.
+
+The XML attributes of `<fmiLayeredStandardManifest>` are:
+
+.`<fmiLayeredStandardManifest>` attribute details
+[[table-schema-fmi-ls-sa-attributes]]
+[cols="1,1,1,2",options="header"]
+|====
+|Attribute
+|Namespace
+|Value
+|Description
+
+|`fmi-ls-name`
+|`\http://fmi-standard.org/fmi-ls-manifest`
+|`org.fmi-standard.fmi-ls-sa`
+|Name of the layered standard in reverse domain name notation.
+
+|`fmi-ls-version`
+|`\http://fmi-standard.org/fmi-ls-manifest`
+|`0.0.1`
+|Version of the layered standard. This layered standard uses semantic versioning, as defined in <<PW13>>.
+
+|`fmi-ls-description`
+|`\http://fmi-standard.org/fmi-ls-manifest`
+|`Layered standard for sensitivity analysis support in FMI`
+|String with a brief description of the layered standard that is suitable for display to users.
+|====
+
+
+include::4_1___modelVariables.adoc[]
+include::4_2___modelStructure.adoc[]
+include::4_3___annotations.adoc[]
+include::4_4___derivatives.adoc[]
+include::4_5___hello_world_lssa.adoc[]
+
+
+

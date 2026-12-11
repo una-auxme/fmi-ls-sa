@@ -1,0 +1,20 @@
+== Use Cases
+
+SA already played a role in the development of FMI, for example, for uncertainty assessments of models. Recent advances in machine learning have led to an increasing fusion of scientific computing and machine learning, known as Scientific Machine Learning <<Baker2019>>, <<Rackauckas2021>>. Since efficient SA is the backbone of (scientific) machine learning, improved SA capabilities for FMUs facilitate the use of FMI in **machine learning**, **advanced dynamic optimization**, and other fields <<Thummerer2025>>.
+// EXAMPLE for usecased!! Derivatives, optimization, gradients...
+
+The following sections describe two examples:
+
+* **<<parameter-optimization, Parameter Optimization>>**
+* **<<neural-fmus, Neural FMUs>>**
+
+// further use cases include: optimal control, lineri...
+Further use cases include: gradient-based optimization, (scientific) machine learning, optimal control, and more. 
+
+include::3_1___parameter_optimization.adoc[]
+include::3_2___neural_fmus.adoc[]
+
+
+
+
+

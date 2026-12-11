@@ -1,0 +1,46 @@
+=== Intent of this Document
+
+// Explain SA:
+
+Sensitivity analysis (SA) of Functional Mock-up Units (FMUs) studies how the quantities computed by the model (e.g., outputs and state derivatives) change with respect to variations of the quantities that are input to the model (e.g., parameters, states, and inputs) <<Thummerer2025>>.
+
+FMI 3.0 does not provide all partial derivatives required for a correct SA of FMUs. LS-SA provides two groups of enhancements:
+
+// Add more??
+* **Avoiding finite differences:**
+    ** **Improved Accuracy:** Finite differences suffer from a high amount of numerical noise. Directional and adjoint derivatives provided by the FMU avoid this noise.
+    ** **Improved Performance:** The computational cost of finite differences increases linearly with the number of parameters (or knowns in general), because each of them requires repeated evaluations of the FMU. For large-scale problems and machine learning applications, this quickly becomes computationally infeasible. This layered standard makes the required sensitivities available as efficient Jacobian-vector products (JVPs) and vector-Jacobian products (VJPs) <<Thummerer2025>>.
+
+* **Introducing Differentiable Assertions (Error Indicators):**
+    ** **Robust Training and Optimization:** Assertions in simulation models remain unnoticed from outside the FMU until their condition is violated, typically resulting in an exception that terminates the simulation. This interrupts gradient-based optimization and neural network training <<Thummerer2025>>.
+    ** **Explicit Regularization:** This layered standard introduces error indicators as a continuous distance measure to modeling errors. Because their sensitivities are accessible, optimization algorithms can actively keep models away from invalid states by adding these indicators as regularization terms to the objective function <<Thummerer2025>>.
+
+// Placeholder for now
+// Benchmarks: still need to format them and adjust the labels
+
+.Performance benchmarks (placeholder figures – subject to change)
+[NOTE]
+====
+The following benchmark figures are placeholders and do not yet reflect final performance measurements. They will be replaced with verified results in an upcoming revision.
+====
+
+[cols="2*", frame=none, grid=none]
+|===
+a| image::images/1_benchmark_event_indicators_scalar.svg[width=400, align="center"]
+_Performance benchmark for Event Condition_
+
+a| image::images/2_benchmark_previous_state_scalar.svg[width=400, align="center"]
+_Performance benchmark for Discontinuous State Change_
+
+a| image::images/3_benchmark_time_gradients_scalar.svg[width=400, align="center"]
+_Performance benchmark for Time Gradients_
+
+a| image::images/4_benchmark_event_time_scalar.svg[width=400, align="center"]
+_Performance benchmark for Event Time_
+
+a| image::images/5_benchmark_parameter_scalar.svg[width=400, align="center"]
+_Performance benchmark for Parameter Sensitivities_
+
+a| image::images/6_benchmark_discrete_state_get_set_scalar.svg[width=400, align="center"]
+_Performance benchmark for Get/Set Discrete State_
+|===

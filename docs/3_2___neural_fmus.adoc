@@ -1,0 +1,19 @@
+
+[[neural-fmus]]
+=== Neural FMUs
+
+Neural FMUs combine FMUs, artificial neural networks (ANNs), and a numerical ODE solver. While neural FMUs are not restricted to ME-FMUs, this layered standard focuses on ME, as it is more relevant for SA <<Thummerer2025>>.
+
+image::images/Neural_fmu.svg[width=435]
+
+Neural FMUs place no restrictions on how the FMU and the ANNs are connected, which allows for a variety of combination schemes to extend an ME-FMU. The following intervention points for ANNs are relevant in practice <<Thummerer2025>>:
+
+* **Parameter Correction:** The correction of parameters by an ANN is one of the earliest applications of hybrid modeling and is still relevant today.
+* **State Derivative Correction:** This is considered the most valuable point of intervention. Modifying the state derivative allows for the incorporation of additional forces (e.g., friction) and can change the entire behavior of the system by overwriting or extending the right-hand side of the ME-FMU.
+* **Time Manipulation:** Time can be manipulated to induce time shifts, e.g., to compensate for unsynchronized measurements.
+* **System Input Modification:** Changing the system input allows for the correction of faulty signals and for learning an input trajectory to achieve optimal control.
+* **Output and Local Variable Correction:** If only the system outputs or local variables are changed, the correction is learned on top of the simulation. This generally leads to less generalization of the ANN, but is still useful in applications where generalizability is less critical.
+* **Event Indicator Manipulation:** Augmenting event indicators allows the ANN to learn unmodeled event conditions, effectively introducing new discontinuities.
+* **State Correction:** Correcting the system state before passing it to the FMU allows for the correction of modeling errors, such as general shifts in the state space or in equilibrium positions for fluid simulations.
+
+To optimize or train architectures that incorporate any or all of these ANNs, JVPs and VJPs are required for all of the corresponding sensitivities, which this layered standard makes accessible <<Thummerer2025>>.

@@ -1,0 +1,6 @@
+:stem: latexmath
+== Common Concepts
+
+include::2_1___mathematical_notation.adoc[]
+
+// How to structure this? ODEs SA for ODESim...

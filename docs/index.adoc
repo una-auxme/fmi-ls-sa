@@ -1,0 +1,42 @@
+= FMI Layered Standard for SA (LS-SA)
+:sectnums:
+:sectnumlevels: 5
+:toc: left
+:toc-title: Contents
+:toclevels: 5
+:idprefix:
+:idseparator: -
+:xrefstyle: short
+:docinfo: shared
+:docinfodir: docinfo
+:stem: latexmath
+:source-highlighter: highlightjs
+:highlightjs-theme: github
+:nofooter:
+:icons: font
+:repo-url: https://github.com/una-auxme/fmi-ls-sa
+:logo: LS-SA Logo
+:favicon: images/lssa_logo_favicon.png
+:revdate: 22.07.2026
+:revnumber: 0.0.1
+{empty} +
+{empty}
+
+[NOTE]
+====
+This page is provided and maintained by the developers of _LS-SA_ ({repo-url}[GitHub]). It is not provided by the Modelica Association or the FMI Project.
+====
+
+include::0____preamble.adoc[]
+
+{empty}
+
+include::1____Introduction.adoc[]
+
+include::2____common_concepts.adoc[]
+
+include::3____use_cases.adoc[]
+
+include::4____layeredManifest.adoc[]
+
+include::5____literature.adoc[]
