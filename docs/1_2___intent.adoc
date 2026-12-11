@@ -18,6 +18,12 @@ FMI 3.0 does not provide all partial derivatives required for a correct SA of FM
 // Placeholder for now
 // Benchmarks: still need to format them and adjust the labels
 
+.Performance benchmarks (placeholder figures – subject to change)
+[NOTE]
+====
+The following benchmark figures are placeholders and do not yet reflect final performance measurements. They will be replaced with verified results in an upcoming revision.
+====
+
 [cols="2*", frame=none, grid=none]
 |===
 a| image::images/1_benchmark_event_indicators.png[width=400, align="center"]
