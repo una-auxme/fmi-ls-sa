@@ -26,21 +26,21 @@ The following benchmark figures are placeholders and do not yet reflect final pe
 
 [cols="2*", frame=none, grid=none]
 |===
-a| image::images/1_benchmark_event_indicators.png[width=400, align="center"]
+a| image::images/1_benchmark_event_indicators_scalar.svg[width=400, align="center"]
 _Performance benchmark for Event Condition_
 
-a| image::images/2_previousStateBenchmark.png[width=400, align="center"]
+a| image::images/2_benchmark_previous_state_scalar.svg[width=400, align="center"]
 _Performance benchmark for Discontinuous State Change_
 
-a| image::images/3_benchmark_time_gradients.png[width=400, align="center"]
+a| image::images/3_benchmark_time_gradients_scalar.svg[width=400, align="center"]
 _Performance benchmark for Time Gradients_
 
-a| image::images/4_benchmark_event_time_accuracy.png[width=400, align="center"]
+a| image::images/4_benchmark_event_time_scalar.svg[width=400, align="center"]
 _Performance benchmark for Event Time_
 
-a| image::images/5_benchmark_parameter.png[width=400, align="center"]
+a| image::images/5_benchmark_parameter_scalar.svg[width=400, align="center"]
 _Performance benchmark for Parameter Sensitivities_
 
-a| image::images/6_benchmark_discrete_state_get_set.png[width=400, align="center"]
+a| image::images/6_benchmark_discrete_state_get_set_scalar.svg[width=400, align="center"]
 _Performance benchmark for Get/Set Discrete State_
 |===

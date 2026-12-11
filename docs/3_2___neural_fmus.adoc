@@ -4,8 +4,7 @@
 
 Neural FMUs combine FMUs, artificial neural networks (ANNs), and a numerical ODE solver. While neural FMUs are not restricted to ME-FMUs, this layered standard focuses on ME, as it is more relevant for SA <<Thummerer2025>>.
 
-// Only a screenshot here as a placeholder
-image::images/Neural_fmu.png[]
+image::images/Neural_fmu.svg[width=435]
 
 Neural FMUs place no restrictions on how the FMU and the ANNs are connected, which allows for a variety of combination schemes to extend an ME-FMU. The following intervention points for ANNs are relevant in practice <<Thummerer2025>>:
 
